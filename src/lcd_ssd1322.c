@@ -3,36 +3,27 @@
 
 #if defined(LCD_SSD1322_1602)
 
-#include "fonts/jetbrains_mono_16x32.h"
-#include "fonts/source_code_pro_semibold.h"
 #include "fonts/noto_mono_16x32.h"
 
-BMFont *bmFont;
+BMFont *bmFont = &font_Noto_Mono;
 
 void LCD_init() {
 
   HW_delay_ms(10);
-  
+
   SSD1322_HW_init();
-  
-  uint8_t  command, numArgs;
-  uint16_t ms;
-  uint8_t *addr = (uint8_t *) &SSD1322_init_commands;
 
-  while(1) {
-    command = pgm_read_byte(addr++);
-    if (command == 0) break;
+  const uint8_t *addr = SSD1322_init_commands;
+  const uint8_t *end  = SSD1322_init_commands + sizeof(SSD1322_init_commands);
 
+  while (addr < end) {
+    uint8_t command = pgm_read_byte(addr++);
+    uint8_t numArgs = pgm_read_byte(addr++);
     SSD1322_command(command);
-    numArgs  = pgm_read_byte(addr++);
-    while(numArgs--) SSD1322_data(pgm_read_byte(addr++));
+    while (numArgs--) SSD1322_data(pgm_read_byte(addr++));
   }
 
   SSD1322_clear_all();
-
-  //bmFont = &font_JetBrains_Mono;
-  //bmFont = &font_Source_Code_Pro_Semibold;
-  bmFont = &font_Noto_Mono;
 
 }
 
