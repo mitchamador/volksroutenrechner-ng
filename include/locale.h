@@ -65,6 +65,26 @@ typedef enum {
 }
 #endif
 
+#if defined(LCD_SSD1306_1602)
+#define SYMBOLS_ARRAY {                           \
+        /* POS_KMH=1   */ 0xFF, 0x00, 0x01,       \
+        /* POS_OMIN=2  */ 0xFF, 0x02, 0x03,       \
+        /* POS_LKM=3   */ 0xFF, 0x04, 0x05,       \
+        /* POS_LH=4    */ 0xFF, 0x06, 0x07,       \
+        /* POS_HOUR=5  */ 0xFF, 'h',              \
+        /* POS_LITR=6  */ 0xFF, 'l',              \
+        /* POS_VOLT=7  */ 0xFF, 'V',              \
+        /* POS_KM=8    */ 0xFF, 'k', 'm',         \
+        /* POS_SEC=9   */ 0xFF, 's',              \
+        /* POS_CELS=10 */ 0xFF, 0x0A,             \
+        /* POS_MIN=11  */ 0xFF, 0x13,             \
+        /* POS_MAX=12  */ 0xFF, 0x12,             \
+        /* POS_MS=13   */ 0xFF, 'm', 's',         \
+        /* POS_NONE=14 */ 0xFF,                   \
+        0xFF,                                     \
+}
+#endif
+
 #if !defined(LOCALE_RUSSIAN)
 
 // english locale

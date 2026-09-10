@@ -5,6 +5,8 @@
 
 #if defined(LCD_SSD1322_1602)
 #include "lcd_ssd1322.h"
+#elif defined(LCD_SSD1306_1602)
+#include "lcd_ssd1306.h"
 #elif defined(LCD_1602) || defined(LCD_1602_I2C)
 #include "lcd_hd44780.h"
 #endif

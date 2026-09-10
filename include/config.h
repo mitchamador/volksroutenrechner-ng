@@ -12,6 +12,11 @@
 #define NO_SERVICE_COUNTERS_CHECKS
 // no fuel tank support
 #define NO_FUEL_TANK
+#else
+// encode support
+#define ENCODER_SUPPORT
+// adc buttons
+#define ADC_BUTTONS_SUPPORT
 #endif
 
 #elif defined(_16F876A) || defined(_16F1936) || defined (_16F1938) || defined(_18F252)  || defined(_18F242)
@@ -133,12 +138,12 @@
 
 // end of configuration
 
-#if !defined(LCD_1602_I2C) && !defined(LCD_SSD1322_1602) && !defined(LCD_1602)
+#if !defined(LCD_1602_I2C) && !defined(LCD_SSD1322_1602) && !defined(LCD_SSD1306_1602) && !defined(LCD_1602)
 // 1602 lcd 4bit
 #define LCD_1602
 #endif
 
-#if defined LCD_SSD1322_1602
+#if defined LCD_SSD1322_1602 || defined LCD_SSD1306_1602
 #define LCD_CONTRAST_CONFIG
 #endif
 
