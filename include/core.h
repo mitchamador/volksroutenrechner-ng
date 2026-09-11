@@ -461,7 +461,17 @@ extern flag_t cd_drive_min_speed_fl;
 
 #ifdef TEMPERATURE_SUPPORT
 extern flag_t temperature_conv_fl;
-extern uint8_t main_temp_index;
+
+// Indices into temps[] below -- not a presentation concept, just identifies
+// which physical sensor (or, for TEMP_CONFIG, which scratch slot used by the
+// DS18B20 config screen) a given temps[] slot holds. main_temp_index (which
+// additionally packs in PRINT_TEMP_PARAM_* presentation bits) is private to
+// ui_16x2_legacy.c -- nothing in core.c depends on it.
+#define TEMP_NONE -1
+#define TEMP_OUT 0
+#define TEMP_IN 1
+#define TEMP_ENGINE 2
+#define TEMP_CONFIG 3
 
 extern uint16_t _t;
 extern uint16_t temps[4];
@@ -490,7 +500,6 @@ uint8_t check_tripC_time(void);
 uint8_t check_tripB_month(void);
 
 void handle_temp(void);
-void set_params(void);
 void fill_misc_values(void);
 
 void power_on(void);

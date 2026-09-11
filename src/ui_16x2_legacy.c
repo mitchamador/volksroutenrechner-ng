@@ -15,13 +15,47 @@
 // buffer for strings (LCD_WIDTH + 4 bytes for prefix/index (iii.))
 char buf[LCD_WIDTH + 4];
 
-// params_t is declared in ui_16x2_legacy.h (core.c reads/writes params/
-// service_param directly to persist/restore UI navigation state)
-params_t params = {0, 0, 0};
+// params_t is declared in ui_16x2_legacy.h. Both globals below are private
+// to this module -- core.c no longer touches them directly. main() calls
+// ui_restore_state() once at startup; core.c's power_off() calls
+// ui_save_state() (see ui_16x2_legacy.h for why that one stays on the
+// core.c side). Both are defined further down.
+static params_t params = {0, 0, 0};
 
 #ifdef SERVICE_COUNTERS_SUPPORT
-uint8_t service_param = 0;
+static uint8_t service_param = 0;
 #endif
+
+// Set once per screen_main() call, right before its 3 uses (2 directly in
+// screen_main(), 1 in print_selected_param1() which screen_main() calls).
+// Packs a core.h sensor index (TEMP_OUT/TEMP_IN) together with print_temp()'s
+// own presentation bits -- entirely this module's concern, core.c does not
+// use this value.
+#ifdef TEMPERATURE_SUPPORT
+static uint8_t main_temp_index;
+#endif
+
+// Copies config.main_param/main_add_param/service_param (packed :4
+// bitfields, not addressable) into the addressable params/service_param
+// above. select_param()/handle_keys_next_prev() need a plain uint8_t* to
+// operate on, which is the only reason this unpacked copy exists.
+void ui_restore_state(void) {
+    params.main = config.main_param;
+    params.main_add = config.main_add_param;
+#ifdef SERVICE_COUNTERS_SUPPORT
+    service_param = config.service_param;
+#endif
+}
+
+// Inverse of ui_restore_state(): packs the current params/service_param
+// values back into config's bitfields so that save_eeprom() persists them.
+void ui_save_state(void) {
+    config.main_param = params.main;
+    config.main_add_param = params.main_add;
+#ifdef SERVICE_COUNTERS_SUPPORT
+    config.service_param = service_param;
+#endif
+}
         
 void wait_refresh_timeout(void);
 void wait_timeout(uint8_t timeout);
@@ -942,6 +976,10 @@ void screen_main(void) {
     //  temp/odo        voltage
     //  cd_speed        cd_fuel
 
+#ifdef TEMPERATURE_SUPPORT
+    main_temp_index = (config.settings.show_inner_temp == 0 ? TEMP_OUT : TEMP_IN) | PRINT_TEMP_PARAM_FRACT | PRINT_TEMP_PARAM_DEG_SIGN;
+#endif
+
 #if defined(ENCODER_SUPPORT)
     if ((use_encoder() != 0 && key2_doubleclick != 0) || (use_encoder() == 0 && key1_longpress != 0)) {
 #else
@@ -1689,7 +1727,7 @@ void print_warning_service_counters(uint8_t warn) {
 // be re-initialized on every call, which the old code never did).
 //========================================================================================
 
-void ui_16x2_legacy_update(void) {
+void ui_update(void) {
     static flag_t config_mode;
     static flag_t item_change_fl;
     static flag_t mode_change_fl;
@@ -1743,7 +1781,7 @@ void ui_16x2_legacy_update(void) {
                 // save config
                 save_eeprom_config();
                 // set consts
-                set_params();
+                set_consts();
                 config_mode = 0;
                 mode_change_fl = 1;
             }

@@ -4,6 +4,12 @@
 #include "eeprom.h"
 #include "lcd.h"
 #include "journal.h"
+// Still needed for: ui_save_state() -- called from power_off(), the one
+// place core.c has to call into whichever UI module is linked in (see the
+// comment on ui_save_state() in ui_16x2_legacy.h for why it can't move to
+// main() the way ui_restore_state() did). TEMP_OUT/TEMP_IN live in core.h
+// (they index core's own temps[] array); PRINT_TEMP_PARAM_* stayed a
+// print_temp()-only concern in ui_16x2_legacy.h and core.c doesn't use it.
 #include "ui_16x2_legacy.h"
 #include <string.h>
 
@@ -997,7 +1003,6 @@ flag_t cd_drive_min_speed_fl;
 
 #ifdef TEMPERATURE_SUPPORT
 flag_t temperature_conv_fl;
-uint8_t main_temp_index;
 
 uint16_t _t;
 uint16_t temps[4] = {DS18B20_TEMP_NONE, DS18B20_TEMP_NONE, DS18B20_TEMP_NONE, DS18B20_TEMP_NONE};
@@ -1005,14 +1010,13 @@ uint16_t temps[4] = {DS18B20_TEMP_NONE, DS18B20_TEMP_NONE, DS18B20_TEMP_NONE, DS
 
 //========================================================================================
 // Functions moved from main.c during the main.c -> core.c / ui_16x2_legacy.c
-// split. See include/core.h for the reasoning. clear_trip() is NOT here --
-// it stays in ui_16x2_legacy.c because it calls request_screen() (an
-// interactive confirmation prompt) for the non-forced case; core.c calls it
-// via the extern declared in ui_16x2_legacy.h.
+// split. See include/core.h for the reasoning. clear_trip() itself is pure
+// data reset (journal save + zero + EEPROM save) and lives here; any
+// interactive confirmation (request_screen()) happens on the UI side,
+// before it calls this function -- see the callers in ui_16x2_legacy.c.
 //========================================================================================
 
 
-// ---- moved from main.c: clear_trip stays in ui_16x2_legacy.c (see note there); ----
 // ---- moved from main.c: get_mh (guarded, matches original SERVICE_COUNTERS_SUPPORT scope) ----
 #ifdef SERVICE_COUNTERS_SUPPORT
 uint16_t get_mh() {
@@ -1346,22 +1350,7 @@ void handle_temp() {
 }
 #endif
 
-// ---- moved from main.c: set_params/fill_misc_values/power_on/power_off ----
-
-// Restores UI navigation state (params/service_param) from the persisted
-// config after an EEPROM read. This is the one place core.c writes directly
-// into ui_16x2_legacy.c's exported globals rather than calling a function --
-// see the comment on params_t in ui_16x2_legacy.h.
-void set_params() {
-    // set core constants
-    set_consts();
-
-    params.main = config.main_param;
-    params.main_add = config.main_add_param;
-#ifdef SERVICE_COUNTERS_SUPPORT
-    service_param = config.service_param;
-#endif
-}
+// ---- moved from main.c: fill_misc_values/power_on/power_off ----
 
 void fill_misc_values() {
 
@@ -1378,10 +1367,6 @@ void fill_misc_values() {
         cd_drive_min_speed_fl = 0;
     }
 #endif
-
-#ifdef TEMPERATURE_SUPPORT
-    main_temp_index = (config.settings.show_inner_temp == 0 ? TEMP_OUT : TEMP_IN) | PRINT_TEMP_PARAM_FRACT | PRINT_TEMP_PARAM_DEG_SIGN;
-#endif    
 
     if (trips.tripA.odo > MAX_ODO_TRIPA) {
         clear_trip(&trips.tripA);
@@ -1415,7 +1400,7 @@ void power_on() {
 #if defined LCD_CONTRAST_CONFIG
     LCD_set_contrast(config.lcd_contrast);
 #endif
-    set_params();
+    set_consts();
 
     read_ds_time();
 
@@ -1467,11 +1452,7 @@ void power_off() {
         trips.tripB_month = 0;
     }
 
-    config.main_param = params.main;
-    config.main_add_param = params.main_add;
-#ifdef SERVICE_COUNTERS_SUPPORT
-    config.service_param = service_param;
-#endif
+    ui_save_state();
 
     save_eeprom();
 
@@ -1498,7 +1479,7 @@ void core_init(void) {
 }
 
 //========================================================================================
-// Called once per main-loop iteration from main(), before ui_16x2_legacy_update().
+// Called once per main-loop iteration from main(), before ui_update().
 // Former top of main()'s while(1) body: refresh live/misc data on the timer
 // tick, handle shutdown, handle temperature conversion.
 //========================================================================================

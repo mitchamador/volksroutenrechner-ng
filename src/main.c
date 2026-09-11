@@ -6,13 +6,24 @@
 //   - core.c            HW/EEPROM/power/sensor logic (core_init/core_tick
 //                        and everything they call)
 //   - ui_16x2_legacy.c   16x2 menu navigation, screens, editors
-//                        (ui_16x2_legacy_update() and everything it calls)
+//                        (ui_update()/ui_restore_state() and everything
+//                        they call)
 //
-// main() itself is now just: start up, then repeatedly tick the core and
-// update the UI -- the Arduino setup()/loop() shape.
+// main() itself is now just: start up, restore UI state, then repeatedly
+// tick the core and update the UI -- the Arduino setup()/loop() shape.
+// ui_update()/ui_restore_state()/ui_save_state() are generic entry-point
+// names (mirroring LCD_*): swapping in a different UI module only means
+// changing which .c file build/Makefile compiles -- this file and core.c
+// don't need to change.
 
 void main(void) {
     core_init();
+
+    // core_init()/power_on() no longer touch UI state at all -- restore it
+    // here, once, now that core is fully initialized. Nothing power_on()
+    // does depends on it, so this is a pure relocation, not a behavior
+    // change.
+    ui_restore_state();
 
 #ifdef SERVICE_COUNTERS_CHECKS_SUPPORT
     if (config.settings.service_alarm) {
@@ -30,6 +41,6 @@ void main(void) {
 
     for (;;) {
         core_tick();
-        ui_16x2_legacy_update();
+        ui_update();
     }
 }

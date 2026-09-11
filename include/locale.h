@@ -237,6 +237,10 @@ typedef enum {
 
 #else /* LOCALE_RUSSIAN */
 
+#if (defined(LCD_SSD1306_1602) || defined(LCD_SSD1322_1602))
+#error("LOCALE_RUSSIAN is not supported on this display -- font has no Cyrillic glyphs")
+#endif
+
 // 1602 russian locale
 
 #if !defined(SYMBOLS_ARRAY)
