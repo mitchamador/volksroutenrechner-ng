@@ -80,7 +80,7 @@ OBJECTDIR=${TARGET}
 DISTDIR=../dist/${TARGET}
 OUTDIR_FIRMWARE=../firmware
 
-SRCS = src/core.c src/hw_pic.c src/hw_avr.c src/main.c src/locale.c src/ui_16x2_legacy.c src/ds18b20.c src/ds3231.c src/i2c.c src/lcd.c src/lcd_hd44780.c src/lcd_ssd1322.c src/lcd_ssd1306.c src/utils.c src/onewire.c src/i2c_eeprom.c src/journal.c
+SRCS = src/core.c src/hw_pic.c src/hw_avr.c src/main.c src/locale.c src/ui_core.c src/ui_16x2.c src/ui_16x2_legacy.c src/ds18b20.c src/ds3231.c src/i2c.c src/lcd.c src/lcd_hd44780.c src/lcd_ssd1322.c src/lcd_ssd1306.c src/utils.c src/onewire.c src/i2c_eeprom.c src/journal.c
 ifneq (,$(filter pic16f% pic18f%,$(MCU)))
   OBJS = $(SRCS:%.c=${OBJECTDIR}/${IMAGE_TYPE}/%.p1)
   DEPS := $(OBJS:.p1=.d)

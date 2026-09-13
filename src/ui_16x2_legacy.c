@@ -1,4 +1,4 @@
-#include "ui_16x2_legacy.h"
+#include "ui.h"
 #include "locale.h"
 //#include "eeprom.h"
 #include "lcd.h"
@@ -10,6 +10,12 @@
 #include <stdbool.h>
 #include <string.h>
 
+// Whole file compiles only for the frozen pic16f876a target -- see
+// config.h's UI_16X2_LEGACY define and ui.h. Every other target gets
+// ui_16x2.c instead, same as lcd_hd44780.c/lcd_ssd1306.c/lcd_ssd1322.c
+// each guard their own body on their matching LCD_* define.
+#if defined(UI_16X2_LEGACY)
+
 //========================================================================================
 
 // buffer for strings (LCD_WIDTH + 4 bytes for prefix/index (iii.))
@@ -18,8 +24,8 @@ char buf[LCD_WIDTH + 4];
 // params_t is declared in ui_16x2_legacy.h. Both globals below are private
 // to this module -- core.c no longer touches them directly. main() calls
 // ui_restore_state() once at startup; core.c's power_off() calls
-// ui_save_state() (see ui_16x2_legacy.h for why that one stays on the
-// core.c side). Both are defined further down.
+// ui_save_state() (see ui.h for why that one stays on the core.c side).
+// Both are defined further down.
 static params_t params = {0, 0, 0};
 
 #ifdef SERVICE_COUNTERS_SUPPORT
@@ -1840,3 +1846,5 @@ void ui_update(void) {
 
     while (screen_refresh == 0 && mode_change_fl == 0 && item_change_fl == 0);
 }
+
+#endif /* UI_16X2_LEGACY */

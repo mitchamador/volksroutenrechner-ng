@@ -5,12 +5,8 @@
 #include "lcd.h"
 #include "journal.h"
 // Still needed for: ui_save_state() -- called from power_off(), the one
-// place core.c has to call into whichever UI module is linked in (see the
-// comment on ui_save_state() in ui_16x2_legacy.h for why it can't move to
-// main() the way ui_restore_state() did). TEMP_OUT/TEMP_IN live in core.h
-// (they index core's own temps[] array); PRINT_TEMP_PARAM_* stayed a
-// print_temp()-only concern in ui_16x2_legacy.h and core.c doesn't use it.
-#include "ui_16x2_legacy.h"
+// place core.c has to call into whichever UI module is linked in.
+#include "ui.h"
 #include <string.h>
 
 // __near forces xc8 to use bitbssCOMMON section

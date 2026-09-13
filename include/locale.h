@@ -27,11 +27,18 @@ typedef enum {
     POS_MIN,
     POS_MAX,        
     POS_MS,        
+#if !defined(UI_16X2_LEGACY)
+    // POS_PLUS/POS_MINUS pull 2 extra symbols_array entries into every
+    // build that includes this header -- ui_16x2_legacy.c (pic16f876a)
+    // never uses them (its own print_temp() writes '+'/'-' directly, not
+    // through this table), and pic16f876a has no flash to spare, so they
+    // (and POS_NONE, kept last so it's easy to add more guarded entries
+    // above it without renumbering) are excluded from that build entirely.
+    POS_PLUS,
+    POS_MINUS,
+#endif
     POS_NONE
 } symbols_t;
-
-//#define POS_MIN POS_NONE
-//#define POS_MAX POS_NONE
 
 typedef enum {
     TRIPS_POS_CURR=1,
@@ -45,69 +52,9 @@ typedef enum {
 
 #define ACCEL_MEAS_ARRAY                "\0 0-100\0 0-60\0 60-100\0 80-120"
 
-#if defined(LCD_SSD1322_1602)
-#define SYMBOLS_ARRAY {                           \
-        /* POS_KMH=1   */ 0xFF, 0x00, 0x01,       \
-        /* POS_OMIN=2  */ 0xFF, 0x02, 0x03,       \
-        /* POS_LKM=3   */ 0xFF, 0x04, 0x05,       \
-        /* POS_LH=4    */ 0xFF, 0x06, 0x07,       \
-        /* POS_HOUR=5  */ 0xFF, 0x08,             \
-        /* POS_LITR=6  */ 0xFF, 0x09,             \
-        /* POS_VOLT=7  */ 0xFF, 0x0A,             \
-        /* POS_KM=8    */ 0xFF, 0x0B, 0x0C,       \
-        /* POS_SEC=9   */ 0xFF, 0x0D,             \
-        /* POS_CELS=10 */ 0xFF, 0x0E,             \
-        /* POS_MIN=11  */ 0xFF, '>',              \
-        /* POS_MAX=12  */ 0xFF, '<',              \
-        /* POS_MS=13   */ 0xFF, 0x0F, 0x10,       \
-        /* POS_NONE=14 */ 0xFF,                   \
-        0xFF,                                     \
-}
-#endif
-
-#if defined(LCD_SSD1306_1602)
-#define SYMBOLS_ARRAY {                           \
-        /* POS_KMH=1   */ 0xFF, 0x00, 0x01,       \
-        /* POS_OMIN=2  */ 0xFF, 0x02, 0x03,       \
-        /* POS_LKM=3   */ 0xFF, 0x04, 0x05,       \
-        /* POS_LH=4    */ 0xFF, 0x06, 0x07,       \
-        /* POS_HOUR=5  */ 0xFF, 'h',              \
-        /* POS_LITR=6  */ 0xFF, 'l',              \
-        /* POS_VOLT=7  */ 0xFF, 'V',              \
-        /* POS_KM=8    */ 0xFF, 'k', 'm',         \
-        /* POS_SEC=9   */ 0xFF, 's',              \
-        /* POS_CELS=10 */ 0xFF, 0x0A,             \
-        /* POS_MIN=11  */ 0xFF, 0x13,             \
-        /* POS_MAX=12  */ 0xFF, 0x12,             \
-        /* POS_MS=13   */ 0xFF, 'm', 's',         \
-        /* POS_NONE=14 */ 0xFF,                   \
-        0xFF,                                     \
-}
-#endif
-
 #if !defined(LOCALE_RUSSIAN)
 
-// english locale
-
-#if !defined(SYMBOLS_ARRAY)
-#define SYMBOLS_ARRAY {                           \
-        /* POS_KMH=1   */ 0xFF, 0x00, 0x01,       \
-        /* POS_OMIN=2  */ 0xFF, 0x02, 0x03,       \
-        /* POS_LKM=3   */ 0xFF, 0x04, 0x05,       \
-        /* POS_LH=4    */ 0xFF, 0x06, 0x07,       \
-        /* POS_HOUR=5  */ 0xFF, 'h',              \
-        /* POS_LITR=6  */ 0xFF, 'l',              \
-        /* POS_VOLT=7  */ 0xFF, 'V',              \
-        /* POS_KM=8    */ 0xFF, 'k', 'm',         \
-        /* POS_SEC=9   */ 0xFF, 's',              \
-        /* POS_CELS=10 */ 0xFF, 0xDF,             \
-        /* POS_MIN=11  */ 0xFF, '>',              \
-        /* POS_MAX=12  */ 0xFF, '<',              \
-        /* POS_MS=13   */ 0xFF, 'm', 's',         \
-        /* POS_NONE=14 */ 0xFF,                   \
-        0xFF,                                     \
-}
-#endif
+// 1602 english locale
 
 #define TRIPS_ARRAY                     "\0cur\0day\0A\0B"
 
@@ -176,7 +123,7 @@ typedef enum {
 #endif
 
 #if defined(LCD_1602) && defined(LCD_1602_I2C)
-#define SETTING_LCD_1602_I2C            "\000lcd 1602 i2c"
+#define SETTING_LCD_1602_I2C            "\0001602 i2c"
 #endif
 
 #ifdef ADC_BUTTONS_SUPPORT
@@ -242,26 +189,6 @@ typedef enum {
 #endif
 
 // 1602 russian locale
-
-#if !defined(SYMBOLS_ARRAY)
-#define SYMBOLS_ARRAY     {                       \
-        /* POS_KMH=1   */ 0xFF, 0x00, 0x01,       \
-        /* POS_OMIN=2  */ 0xFF, 0x02, 0x03,       \
-        /* POS_LKM=3   */ 0xFF, 0x04, 0x05,       \
-        /* POS_LH=4    */ 0xFF, 0x06, 0x07,       \
-        /* POS_HOUR=5  */ 0xFF, 0xC0,             \
-        /* POS_LITR=6  */ 0xFF, 0xBB,             \
-        /* POS_VOLT=7  */ 0xFF, 0xB3,             \
-        /* POS_KM=8    */ 0xFF, 0xBA, 0xBC,       \
-        /* POS_SEC=9   */ 0xFF, 0x63,             \
-        /* POS_CELS=10 */ 0xFF, 0xDF,             \
-        /* POS_MIN=11  */ 0xFF, '>',              \
-        /* POS_MAX=12  */ 0xFF, '<',              \
-        /* POS_MS=13   */ 0xFF, 0xBC, 0x63,       \
-        /* POS_NONE=14 */ 0xFF,                   \
-        0xFF,                                     \
-}
-#endif
 
 // " тек дн А Б"
 #define TRIPS_ARRAY                     "\0\xBF\x65\xBA\0\xE3\xBD\0A\0B"
@@ -353,6 +280,19 @@ typedef enum {
 #define SETTING_ADC_FUEL_NORMALIZE      "\0adc fuel nor"
 #endif
 
+#if defined(LCD_1602) && defined(LCD_1602_I2C)
+#define SETTING_LCD_1602_I2C            "\0001602 i2c"
+#endif
+
+#ifdef ADC_BUTTONS_SUPPORT
+// "АЦП кнопки"
+#define SETTING_ADC_BUTTONS             "\0\x61\xE5\xBE\x20\xBA\xBD\x6F\xBE\xBA\xB8"
+#endif
+
+#ifdef ENCODER_SUPPORT
+#define SETTING_ENCODER                 "\0\xC5\xBD\xBA\x6F\xE3\x65\x70"
+#endif
+
 // "\0---\0нар\0вн\0  дв\0"
 #define TEMP_SENSORS_ARRAY              "\0---\0\xBD\x61\x70\0\xB3\xBD\0  \xE3\xB3\0"
 
@@ -369,47 +309,48 @@ typedef enum {
 #define JOURNAL_VIEWER_NO_ITEMS         "\xBD\x65\xBF \xB7\x61\xBE\xB8\x63\x65\xB9"
 
 // "конст. топл."
-#define CONFIG_MENU_FUEL_CONSTANT       "\0\xBA\x6F\xBD\x63\xBF. \xBF\x6F\xBE\xBB."
+#define CONFIG_MENU_FUEL_CONSTANT       "\xBA\x6F\xBD\x63\xBF. \xBF\x6F\xBE\xBB."
 
 // "конст. скор."
-#define CONFIG_MENU_VSS_CONSTANT        "\0\xBA\x6F\xBD\x63\xBF. \x63\xBA\x6F\x70."
+#define CONFIG_MENU_VSS_CONSTANT        "\xBA\x6F\xBD\x63\xBF. \x63\xBA\x6F\x70."
 
 // "общий пробег"
-#define CONFIG_MENU_TOTAL_TRIP          "\0\x6F\xB2\xE6\xB8\xB9 \xBE\x70\x6F\xB2\x65\xB4"
+#define CONFIG_MENU_TOTAL_TRIP          "\x6F\xB2\xE6\xB8\xB9 \xBE\x70\x6F\xB2\x65\xB4"
 
 // "настр. напряж."
-#define CONFIG_MENU_VOLTAGE_ADJUST      "\0\xBD\x61\x63\xBF\x70. \xBD\x61\xBE\x70\xC7\xB6."
+#define CONFIG_MENU_VOLTAGE_ADJUST      "\xBD\x61\x63\xBF\x70. \xBD\x61\xBE\x70\xC7\xB6."
 
 // "биты настроек"
-#define CONFIG_MENU_SETTINGS_BITS       "\0\xB2\xB8\xBF\xC3 \xBD\x61\x63\xBF\x70\x6F\x65\xBA"
+#define CONFIG_MENU_SETTINGS_BITS       "\xB2\xB8\xBF\xC3 \xBD\x61\x63\xBF\x70\x6F\x65\xBA"
 
 #if defined(MIN_SPEED_CONFIG)
 // "мин. скорость"
-#define CONFIG_MENU_MIN_SPEED           "\0\xBC\xB8\xBD. \x63\xBA\x6F\x70\x6F\x63\xBF\xC4"
-#endif
-
-#if defined(FUEL_TANK_CONFIG)
-// "бак"
-#define CONFIG_MENU_FUEL_TANK                "\0\xB2\x61\xBA"
+#define CONFIG_MENU_MIN_SPEED           "\xBC\xB8\xBD. \x63\xBA\x6F\x70\x6F\x63\xBF\xC4"
 #endif
 
 #if defined(LCD_CONTRAST_CONFIG)
 // "lcd контраст"
-#define CONFIG_MENU_LCD_CONTRAST        "\0lcd \xBA\x6F\xBD\xBF\x70\x61\x63\xBF"
+#define CONFIG_MENU_LCD_CONTRAST        "lcd \xBA\x6F\xBD\xBF\x70\x61\x63\xBF"
 #endif
+
+#if defined(FUEL_TANK_CONFIG)
+// "бак"
+#define CONFIG_MENU_FUEL_TANK           "\xB2\x61\xBA"
+#endif
+
 
 #if defined(DS18B20_CONFIG)
 // "темп. датчики"
-#define CONFIG_MENU_TEMP_SENSORS        "\0\xBF\x65\xBC\xBE. \xE3\x61\xBF\xC0\xB8\xBA\xB8"
+#define CONFIG_MENU_TEMP_SENSORS        "\xBF\x65\xBC\xBE. \xE3\x61\xBF\xC0\xB8\xBA\xB8"
 #endif
 
 #if defined(SERVICE_COUNTERS_CHECKS_SUPPORT)
 // "серв. интерв."
-#define CONFIG_MENU_SERVICE_COUNTERS    "\0\x63\x65\x70\xB3. \xB8\xBD\xBF\x65\x70\xB3."
+#define CONFIG_MENU_SERVICE_COUNTERS    "\x63\x65\x70\xB3. \xB8\xBD\xBF\x65\x70\xB3."
 #endif
 
 // "версия по"
-#define CONFIG_MENU_VERSION_INFO        "\0\xB3\x65\x70\x63\xB8\xC7 \xBE\x6F"
+#define CONFIG_MENU_VERSION_INFO        "\xB3\x65\x70\x63\xB8\xC7 \xBE\x6F"
 
 // "понедельник вторник среда четверг пятница суббота воскресенье"
 #define DAY_OF_WEEK_ARRAY               "\x00\xBE\x6F\xBD\x65\xE3\x65\xBB\xC4\xBD\xB8\xBA\x00\xB3\xBF\x6F\x70\xBD\xB8\xBA\x00\x63\x70\x65\xE3\x61\x00\xC0\x65\xBF\xB3\x65\x70\xB4\x00\xBE\xC7\xBF\xBD\xB8\xE5\x61\x00\x63\x79\xB2\xB2\x6F\xBF\x61\x00\xB3\x6F\x63\xBA\x70\x65\x63\x65\xBD\xC4\x65"
@@ -485,6 +426,121 @@ typedef enum {
             SETTING_LCD_1602_I2C        \
             SETTING_ADC_BUTTONS         \
             SETTING_ENCODER             \
+
+// symbols
+
+#if defined(LCD_1602) || defined(LCD_1602_I2C)
+
+#define SYMBOL_POS_KMH    0x00, 0x01
+#define SYMBOL_POS_OMIN   0x02, 0x03
+#define SYMBOL_POS_LKM    0x04, 0x05
+#define SYMBOL_POS_LH     0x06, 0x07
+
+#if !defined(LOCALE_RUSSIAN)
+#define SYMBOL_POS_HOUR   'h'
+#define SYMBOL_POS_LITR   'l'
+#define SYMBOL_POS_VOLT   'V'
+#define SYMBOL_POS_KM     'k', 'm'
+#define SYMBOL_POS_SEC    's'
+#define SYMBOL_POS_CELS   0xDF
+#define SYMBOL_POS_MIN    '>'
+#define SYMBOL_POS_MAX    '<'
+#define SYMBOL_POS_MS     'm', 's'
+#define SYMBOL_POS_PLUS   '+'
+#define SYMBOL_POS_MINUS  '-'
+#else
+#define SYMBOL_POS_HOUR   0xC0
+#define SYMBOL_POS_LITR   0xBB
+#define SYMBOL_POS_VOLT   0xB3
+#define SYMBOL_POS_KM     0xBA, 0xBC
+#define SYMBOL_POS_SEC    0x63
+#define SYMBOL_POS_CELS   0xDF
+#define SYMBOL_POS_MIN    '>'
+#define SYMBOL_POS_MAX    '<'
+#define SYMBOL_POS_MS     0xBC, 0x63
+#define SYMBOL_POS_PLUS   '+'
+#define SYMBOL_POS_MINUS  '-'
+#endif
+
+#elif defined(LCD_SSD1322_1602)
+
+#define SYMBOL_POS_KMH    0x00, 0x01
+#define SYMBOL_POS_OMIN   0x02, 0x03
+#define SYMBOL_POS_LKM    0x04, 0x05
+#define SYMBOL_POS_LH     0x06, 0x07
+#define SYMBOL_POS_HOUR   0x08
+#define SYMBOL_POS_LITR   0x09
+#define SYMBOL_POS_VOLT   0x0A
+#define SYMBOL_POS_KM     0x0B, 0x0C
+#define SYMBOL_POS_SEC    0x0D
+#define SYMBOL_POS_CELS   0x0E
+#define SYMBOL_POS_MIN    '>'
+#define SYMBOL_POS_MAX    '<'
+#define SYMBOL_POS_MS     0x0F, 0x10
+#define SYMBOL_POS_PLUS   '+'
+#define SYMBOL_POS_MINUS  '-'
+
+#elif defined(LCD_SSD1306_1602)
+
+#define SYMBOL_POS_KMH    0x00, 0x01
+#define SYMBOL_POS_OMIN   0x02, 0x03
+#define SYMBOL_POS_LKM    0x04, 0x05
+#define SYMBOL_POS_LH     0x06, 0x07
+#define SYMBOL_POS_HOUR   'h'
+#define SYMBOL_POS_LITR   'l'
+#define SYMBOL_POS_VOLT   'V'
+#define SYMBOL_POS_KM     'k', 'm'
+#define SYMBOL_POS_SEC    's'
+#define SYMBOL_POS_CELS   0x0A
+#define SYMBOL_POS_MIN    0x13
+#define SYMBOL_POS_MAX    0x12
+#define SYMBOL_POS_MS     'm', 's'
+#define SYMBOL_POS_PLUS   '+'
+#define SYMBOL_POS_MINUS  '-'
+
+#endif
+
+#define _SYMBOL_POS_KMH   0xFF, SYMBOL_POS_KMH,
+#define _SYMBOL_POS_OMIN  0xFF, SYMBOL_POS_OMIN,
+#define _SYMBOL_POS_LKM   0xFF, SYMBOL_POS_LKM,
+#define _SYMBOL_POS_LH    0xFF, SYMBOL_POS_LH,
+#define _SYMBOL_POS_HOUR  0xFF, SYMBOL_POS_HOUR,
+#define _SYMBOL_POS_LITR  0xFF, SYMBOL_POS_LITR,
+#define _SYMBOL_POS_VOLT  0xFF, SYMBOL_POS_VOLT,
+#define _SYMBOL_POS_KM    0xFF, SYMBOL_POS_KM,
+#define _SYMBOL_POS_SEC   0xFF, SYMBOL_POS_SEC,
+#define _SYMBOL_POS_CELS  0xFF, SYMBOL_POS_CELS,
+#define _SYMBOL_POS_MIN   0xFF, SYMBOL_POS_MIN,
+#define _SYMBOL_POS_MAX   0xFF, SYMBOL_POS_MAX,
+#define _SYMBOL_POS_MS    0xFF, SYMBOL_POS_MS,
+#if !defined(UI_16X2_LEGACY)
+#define _SYMBOL_POS_PLUS  0xFF, SYMBOL_POS_PLUS,
+#define _SYMBOL_POS_MINUS 0xFF, SYMBOL_POS_MINUS,
+#else
+#define _SYMBOL_POS_PLUS
+#define _SYMBOL_POS_MINUS
+#endif
+#define _SYMBOL_POS_NONE  0xFF,
+
+#define SYMBOLS_ARRAY {           \
+        _SYMBOL_POS_KMH           \
+        _SYMBOL_POS_OMIN          \
+        _SYMBOL_POS_LKM           \
+        _SYMBOL_POS_LH            \
+        _SYMBOL_POS_HOUR          \
+        _SYMBOL_POS_LITR          \
+        _SYMBOL_POS_VOLT          \
+        _SYMBOL_POS_KM            \
+        _SYMBOL_POS_SEC           \
+        _SYMBOL_POS_CELS          \
+        _SYMBOL_POS_MIN           \
+        _SYMBOL_POS_MAX           \
+        _SYMBOL_POS_MS            \
+        _SYMBOL_POS_PLUS          \
+        _SYMBOL_POS_MINUS         \
+        _SYMBOL_POS_NONE          \
+        0xFF                      \
+}                                 \
 
 extern PROGMEM const char config_menu_fuel_constant[];
 extern PROGMEM const char config_menu_vss_constant[];

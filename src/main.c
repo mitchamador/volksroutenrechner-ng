@@ -1,20 +1,19 @@
 #include "core.h"
-#include "ui_16x2_legacy.h"
+#include "ui.h"
 
 // Entry point. Everything that used to live in this file's giant main()
 // has moved out:
-//   - core.c            HW/EEPROM/power/sensor logic (core_init/core_tick
-//                        and everything they call)
-//   - ui_16x2_legacy.c   16x2 menu navigation, screens, editors
-//                        (ui_update()/ui_restore_state() and everything
-//                        they call)
+//   - core.c     HW/EEPROM/power/sensor logic (core_init/core_tick and
+//                everything they call)
+//   - a UI module (ui_16x2_legacy.c for pic16f876a, ui_16x2.c otherwise --
+//                see ui.h/config.h's UI_16X2_LEGACY) implementing
+//                ui_update()/ui_restore_state()/ui_save_state() and
+//                everything they call
 //
 // main() itself is now just: start up, restore UI state, then repeatedly
-// tick the core and update the UI -- the Arduino setup()/loop() shape.
-// ui_update()/ui_restore_state()/ui_save_state() are generic entry-point
-// names (mirroring LCD_*): swapping in a different UI module only means
-// changing which .c file build/Makefile compiles -- this file and core.c
-// don't need to change.
+// tick the core and update the UI -- the Arduino setup()/loop() shape. This
+// file includes only ui.h -- never ui_16x2_legacy.h/ui_16x2.h directly --
+// so it doesn't know or care which UI module is actually linked in.
 
 void main(void) {
     core_init();

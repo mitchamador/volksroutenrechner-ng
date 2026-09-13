@@ -143,6 +143,12 @@
 #define LCD_1602
 #endif
 
+#if !defined(UI_16X2) && !defined(UI_16X2_LEGACY)
+// use the frozen, byte-economy-tricks UI module (ui_16x2_legacy.c) instead
+// of the clean rewrite (ui_16x2.c) -- see include/ui.h
+#define UI_16X2_LEGACY
+#endif
+
 #if defined LCD_SSD1322_1602 || defined LCD_SSD1306_1602
 #define LCD_CONTRAST_CONFIG
 #endif
