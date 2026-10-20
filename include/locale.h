@@ -68,11 +68,7 @@ typedef enum {
 
 #define VOLTAGE                         "voltage"
 
-#ifdef FUEL_TANK_SUPPORT
-#define CONTINUOUS_DATA                 "cont./fuel"
-#else
-#define CONTINUOUS_DATA                 "cont. data"
-#endif
+#define CONTINUOUS_DATA                 "remains"
 
 #define ACCEL_MEAS_TIMING               "timing"
 
@@ -208,13 +204,8 @@ typedef enum {
 // "напряж."
 #define VOLTAGE                         "\xBD\x61\xBE\x70\xC7\xB6."
 
-#ifdef FUEL_TANK_SUPPORT
-// "длит./топл."
-#define CONTINUOUS_DATA                 "\xE3\xBB\xB8\xBF./\xBF\x6F\xBE\xBB."
-#else
-// "длит. данные"
-#define CONTINUOUS_DATA                 "\xE3\xBB\xB8\xBF. \xE3\x61\xBD\xBD\xC3\x65"
-#endif
+// "остаток"
+#define CONTINUOUS_DATA                 "\x6F\x63\xBF\x61\xBF\x6F\xBA"
 
 // "разгон"
 #define ACCEL_MEAS_TIMING               "\x70\x61\xB7\xB4\x6F\xBD"

@@ -336,6 +336,20 @@ void print_voltage(uint8_t cursor_pos, uint16_t *adc_voltage, uint8_t prefix_pos
     lcd_print_half_width2(cursor_pos, len, prefix_pos, POS_VOLT, align);
 }
 
+#ifdef CONTINUOUS_DATA_SUPPORT
+// print remaining range
+void print_range(uint8_t cursor_pos, align_t align) {
+    uint16_t range_km;
+    if (data.range_km > 9990) {
+        range_km = 9990;
+    } else {
+        range_km = round_div(data.range_km, 10) * 10;        
+
+    }
+    print_value(cursor_pos, range_km, VALUE_EMPTY | 0, POS_COMPOSE(POS_NONE, POS_KM), align);
+}
+#endif
+
 #if defined(TEMPERATURE_SUPPORT)
 void print_temp(uint8_t cursor_pos, uint8_t index, align_t align) {
     uint8_t len;
@@ -979,8 +993,8 @@ void screen_main(void) {
     //  avg_speed       avg_fuel 
     //
     //  main_screen_page1_param_cd
-    //  temp/odo        voltage
-    //  cd_speed        cd_fuel
+    //  "remain"        fuel_remain
+    //  spd_avg_per_km  trip_remain (todo) 
 
 #ifdef TEMPERATURE_SUPPORT
     main_temp_index = (config.settings.show_inner_temp == 0 ? TEMP_OUT : TEMP_IN) | PRINT_TEMP_PARAM_FRACT | PRINT_TEMP_PARAM_DEG_SIGN;
@@ -1125,22 +1139,23 @@ void screen_main(void) {
                     timeout_timer1 = ADDPAGE_TIMEOUT;
                 }
 
+                lcd_print_half_width(LCD_CURSOR_POS_00, strcpy2(buf, (char *) continuous_data_string, 0), ALIGN_LEFT);
 #ifdef FUEL_TANK_SUPPORT
-                add_leading_symbols(buf, ' ', ultoa2_10(buf, adc_fuel_tank), 16);
-                strcpy2(buf, (char *) continuous_data_string, 0);
-                lcd_print_full_width(LCD_CURSOR_POS_00, LCD_WIDTH, ALIGN_NONE);
+                // real sender: raw ADC counts, no unit. data.fuel_remain (virtual
+                // tank) is still computed in core regardless, and range_km below
+                // is based on it.
+                print_value(LCD_CURSOR_POS_01, adc_fuel_tank, 0, POS_COMPOSE(POS_NONE, POS_NONE), ALIGN_RIGHT);
 #else
-                lcd_print_full_width(LCD_CURSOR_POS_00, strcpy2(buf, (char *) continuous_data_string, 0), ALIGN_LEFT);
+                print_fuel(LCD_CURSOR_POS_01, data.fuel_remain, POS_LITR, ALIGN_RIGHT);
 #endif
                 
                 if (continuous_data_fl != 0) {
-                    print_speed(LCD_CURSOR_POS_10, round_div(data.cd_speed, 10), 0, POS_NONE, ALIGN_LEFT);
-                    uint8_t cd_fuel_instant_pos = cd_drive_min_speed_fl ? POS_LKM : POS_LH;
-                    print_fuel(LCD_CURSOR_POS_11, data.cd_fuel_instant, cd_fuel_instant_pos, ALIGN_RIGHT);
+                    print_fuel(LCD_CURSOR_POS_10, data.fuel_avg_per_km, POS_LKM, ALIGN_LEFT);
+                    print_range(LCD_CURSOR_POS_11, ALIGN_RIGHT);
                 } else {
                     uint8_t len = strcpy2(buf, (char *) &empty_string, 0);
-                    lcd_print_half_width2(LCD_CURSOR_POS_10, len, POS_NONE, POS_KMH, ALIGN_LEFT);
-                    lcd_print_half_width2(LCD_CURSOR_POS_11, len, POS_NONE, POS_LKM, ALIGN_RIGHT);
+                    lcd_print_half_width2(LCD_CURSOR_POS_10, len, POS_NONE, POS_LKM, ALIGN_LEFT);
+                    lcd_print_half_width2(LCD_CURSOR_POS_11, len, POS_NONE, POS_KM, ALIGN_RIGHT);
                 }
                 break;
 #endif

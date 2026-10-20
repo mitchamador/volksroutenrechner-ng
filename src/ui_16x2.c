@@ -943,8 +943,8 @@ void screen_main(void) {
     //  avg_speed       avg_fuel 
     //
     //  main_screen_page1_param_cd
-    //  temp/odo        voltage
-    //  cd_speed        cd_fuel
+    //  remains         fuel_remain (virtual tank, l; adc_fuel_tank raw with FUEL_TANK_SUPPORT)
+    //  fuel_avg_per_km range_km (rounded to 10 km)
 
 #if defined(ENCODER_SUPPORT)
     if ((use_encoder() != 0 && key2_doubleclick != 0) || (use_encoder() == 0 && key1_longpress != 0)) {
@@ -1085,21 +1085,24 @@ void screen_main(void) {
                     timeout_timer1 = ADDPAGE_TIMEOUT;
                 }
 
+                lcd_print_half_width(LCD_CURSOR_POS_00, strcpy2(buf, (char *) continuous_data_string, 0), ALIGN_LEFT);
 #ifdef FUEL_TANK_SUPPORT
-                add_leading_symbols(buf, ' ', ultoa2_10(buf, adc_fuel_tank), 16);
-                strcpy2(buf, (char *) continuous_data_string, 0);
-                lcd_print_full_width(LCD_CURSOR_POS_00, LCD_WIDTH, ALIGN_NONE);
+                // real sender: raw ADC counts, no unit. data.fuel_remain (virtual
+                // tank) is still computed in core regardless, and range_km below
+                // is based on it.
+                print_field(LCD_CURSOR_POS_01, (field_t) { .value = adc_fuel_tank, .frac = 0, .pos_prefix = POS_NONE, .pos_suffix = POS_NONE }, ALIGN_RIGHT);
 #else
-                lcd_print_full_width(LCD_CURSOR_POS_00, strcpy2(buf, (char *) continuous_data_string, 0), ALIGN_LEFT);
+                print_field(LCD_CURSOR_POS_01, resolve_fuel_field(data.fuel_remain, POS_LITR), ALIGN_RIGHT);
 #endif
-                
+
+                // fuel_remain above is always valid (config + tripA only); the
+                // two below need the filter to have some history
                 if (continuous_data_fl != 0) {
-                    print_field(LCD_CURSOR_POS_10, resolve_speed_field(round_div(data.cd_speed, 10), 0, POS_NONE), ALIGN_LEFT);
-                    uint8_t cd_fuel_instant_pos = cd_drive_min_speed_fl ? POS_LKM : POS_LH;
-                    print_field(LCD_CURSOR_POS_11, resolve_fuel_field(data.cd_fuel_instant, cd_fuel_instant_pos), ALIGN_RIGHT);
+                    print_field(LCD_CURSOR_POS_10, resolve_fuel_field(data.fuel_avg_per_km, POS_LKM), ALIGN_LEFT);
+                    print_field(LCD_CURSOR_POS_11, resolve_range_field(data.range_km), ALIGN_RIGHT);
                 } else {
-                    print_field(LCD_CURSOR_POS_10, (field_t) { .value = 0, .frac = VALUE_EMPTY, .pos_prefix = POS_NONE, .pos_suffix = POS_KMH }, ALIGN_LEFT);
-                    print_field(LCD_CURSOR_POS_11, (field_t) { .value = 0, .frac = VALUE_EMPTY, .pos_prefix = POS_NONE, .pos_suffix = POS_LKM }, ALIGN_RIGHT);
+                    print_field(LCD_CURSOR_POS_10, (field_t) { .value = 0, .frac = VALUE_EMPTY, .pos_prefix = POS_NONE, .pos_suffix = POS_LKM }, ALIGN_LEFT);
+                    print_field(LCD_CURSOR_POS_11, (field_t) { .value = 0, .frac = VALUE_EMPTY, .pos_prefix = POS_NONE, .pos_suffix = POS_KM }, ALIGN_RIGHT);
                 }
                 break;
 #endif

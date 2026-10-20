@@ -83,6 +83,20 @@ field_t resolve_main_odo_field(void) {
     return (field_t) { .value = (uint24_t) config.odo, .frac = 0, .pos_prefix = POS_NONE, .pos_suffix = POS_KM };
 }
 
+#ifdef CONTINUOUS_DATA_SUPPORT
+// Remaining range, rounded to 10 km: data.range_km shifts by a few km every
+// time the fuel figure or the filter updates, and the last digit would just
+// flicker. Rounding is a display concern, so data.range_km itself stays exact.
+// Capped so a degenerate value (avg -> 0 gives 0xFFFF) still fits the cell,
+// and so the +5 below can't overflow 16 bits.
+field_t resolve_range_field(uint16_t range_km) {
+    if (range_km > 9990) {
+        range_km = 9990;
+    }
+    return (field_t) { .value = (uint24_t) ((range_km + 5) / 10 * 10), .frac = VALUE_EMPTY | 0, .pos_prefix = POS_NONE, .pos_suffix = POS_KM };
+}
+#endif
+
 // Resolves a raw ADC voltage reading (current/min/max -- whichever pointer
 // is passed) into a field_t. get_voltage_value() is core.c's own ADC->volts
 // conversion; this just packages the result with the fixed formatting

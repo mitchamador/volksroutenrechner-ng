@@ -56,6 +56,9 @@ field_t resolve_taho_field(void);
 field_t resolve_fuel_duration_field(void);
 field_t resolve_fuel_field(uint24_t fuel, uint8_t fuel_suffix_pos);
 field_t resolve_main_odo_field(void);
+#ifdef CONTINUOUS_DATA_SUPPORT
+field_t resolve_range_field(uint16_t range_km);
+#endif
 
 // adc_voltage points at whichever raw ADC reading (adc_voltage.current/
 // min/max) the caller wants resolved.

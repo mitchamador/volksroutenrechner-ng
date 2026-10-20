@@ -117,12 +117,11 @@ uint8_t fuel1_const;
 
 uint8_t drive_min_speed;
 
-uint16_t calc_filtered_value(filtered_value_t *, uint16_t);
+uint16_t calc_filtered_value(filtered_value_t *, filter_in_t);
 
 #ifdef CONTINUOUS_DATA_SUPPORT
 continuous_data_t cd;
 flag_t continuous_data_fl;
-volatile uint16_t cd_kmh, cd_fuel;
 void cd_init(void);
 void cd_increment_filter(void);
 #endif
@@ -495,16 +494,42 @@ void int_main_timer_overflow() {
         screen_refresh = 1;
 
 #ifdef CONTINUOUS_DATA_SUPPORT
-        if (motor_fl != 0 || drive_fl != 0) {
-            if (cd.filter < CD_FILTER_VALUE_MAX) {
-                if (cd.time < cd.time_threshold) {
-                    cd.time++;
-                } else {
+        // Range-estimate consumption filter. Fuel and distance of the current
+        // segment are accumulated together and filtered *separately* when the
+        // segment closes; l/100km = filtered fuel / filtered distance is only
+        // computed for display (get_fuel_avg_per_km()), so there is no mul/div
+        // here -- this runs in the timer interrupt.
+        //
+        // Gated on kmh_tmp > 0, applied to fuel AND distance alike: fuel burned
+        // while standing (idle, long red light) has no distance to be divided
+        // by, and would otherwise pile up and turn into a huge sample on the
+        // next km. Idle fuel still reaches the remaining-fuel figure through
+        // trips.tripA.fuel; it just doesn't pollute the per-km rate. (Not
+        // drive_fl: it is set by a speed pulse and cleared from the main loop
+        // only once data.speed == 0, i.e. it lags a tick behind kmh_tmp.)
+        if (motor_fl != 0 && kmh_tmp > 0) {
+            cd.seg_odo_temp += kmh_tmp;
+            cd.seg_fuel_accum += fuel_tmp;
+            cd.seg_time++;
+
+            // close on a full km, or on timeout (seconds of movement) with
+            // whatever partial distance there is -- the pair is consumed
+            // together, nothing carried over
+            if (cd.seg_odo_temp >= config.odo_const || cd.seg_time >= CD_SEGMENT_TIMEOUT) {
+                calc_filtered_value(&cd.f_fuel, cd.seg_fuel_accum);
+                calc_filtered_value(&cd.f_odo, cd.seg_odo_temp);
+
+                // filter strengthens by the distance segments actually
+                // covered, not by their number (see core.h)
+                cd.range_km_temp += cd.seg_odo_temp;
+                if (cd.filter < CD_FILTER_VALUE_MAX && cd.range_km_temp >= cd.range_km_threshold) {
                     cd_increment_filter();
                 }
+
+                cd.seg_odo_temp = 0;
+                cd.seg_fuel_accum = 0;
+                cd.seg_time = 0;
             }
-            cd_fuel = calc_filtered_value(&cd.f_fuel, fuel_tmp);
-            cd_kmh = calc_filtered_value(&cd.f_kmh, kmh_tmp);
         }
 #endif
 
@@ -831,7 +856,7 @@ void handle_keys_next_prev(uint8_t *v, uint8_t min_value, uint8_t max_value, uin
     *v = _v;
 }
 
-uint16_t calc_filtered_value(filtered_value_t *f, uint16_t v) {
+uint16_t calc_filtered_value(filtered_value_t *f, filter_in_t v) {
     if (f->filter == 0) {
         f->tmp = v;
         return (uint16_t) f->tmp;
@@ -852,15 +877,17 @@ uint16_t calc_filtered_value(filtered_value_t *f, uint16_t v) {
 void cd_init() {
     if (cd.filter < CD_FILTER_VALUE_MIN || cd.filter > CD_FILTER_VALUE_MAX) {
         continuous_data_fl = 0;
-        cd.time = 0;
-        cd.time_threshold = CD_TIME_THRESHOLD_INIT;
-        cd.filter = cd.f_kmh.filter = cd.f_fuel.filter = CD_FILTER_VALUE_MIN;
-        cd.f_kmh.tmp = cd.f_fuel.tmp = 0;
-        cd_fuel = 0;
-        cd_kmh = 0;
+        cd.range_km_temp = 0;
+        cd.range_km_threshold = CD_RANGE_KM_THRESHOLD_INIT;
+        cd.filter = CD_FILTER_VALUE_MIN;
+        // first sample seeds the filter directly instead of blending up
+        // from zero (same pattern as f_voltage/f_fuel_tank above)
+        cd.f_fuel.filter = cd.f_odo.filter = CD_FILTER_VALUE_MIN | FILTERED_VALUE_FIRST_SAMPLE;
+        cd.f_fuel.tmp = cd.f_odo.tmp = 0;
+        cd.seg_odo_temp = 0;
+        cd.seg_fuel_accum = 0;
+        cd.seg_time = 0;
     } else if (cd.filter > CD_FILTER_VALUE_MIN) {
-        cd_fuel = (uint16_t) (cd.f_fuel.tmp >> cd.f_fuel.filter);
-        cd_kmh = (uint16_t) (cd.f_kmh.tmp >> cd.f_kmh.filter);
         continuous_data_fl = 1;
     }
 }
@@ -869,12 +896,51 @@ void cd_increment_filter() {
     if (cd.filter >= CD_FILTER_VALUE_MIN && cd.filter < CD_FILTER_VALUE_MAX) {
         continuous_data_fl = 1;
         cd.filter++;
-        cd.f_kmh.filter = cd.f_fuel.filter = cd.filter;
-        cd.f_kmh.tmp <<= 1;
+        cd.f_fuel.filter = cd.f_odo.filter = cd.filter;
         cd.f_fuel.tmp <<= 1;
-        cd.time = 0;
-        cd.time_threshold <<= 1;
+        cd.f_odo.tmp <<= 1;
+        cd.range_km_temp = 0;
+        cd.range_km_threshold <<= 1;
     }
+}
+
+// l/100km in get_instant_fuel()'s unit (0.1) from the two filtered values.
+// Runs from fill_live_data() in the main loop, so the 32-bit divisions are
+// off the interrupt path. Both values carry the same 2^filter scale, so it
+// cancels in the ratio; shifting by cd.filter (not f_*.filter, which still
+// holds FILTERED_VALUE_FIRST_SAMPLE before the first sample) keeps d within
+// ~16 bits, which is what makes r * odo_const below fit in 32 bits.
+static uint16_t get_fuel_avg_per_km(void) {
+    uint32_t f = cd.f_fuel.tmp >> cd.filter;
+    uint32_t d = cd.f_odo.tmp >> cd.filter;
+    if (d == 0) {
+        return 0;
+    }
+    uint32_t q = f / d;
+    uint32_t r = f % d;
+    uint32_t fuel_per_km = q * config.odo_const + (r * config.odo_const) / d;
+    uint16_t fuel_div = (uint16_t) (fuel1_const * config.fuel_const);
+    return (uint16_t) ((fuel_per_km * 10UL + (fuel_div >> 1)) / fuel_div);
+}
+
+// Virtual tank in 0.1 l: configured capacity minus tripA's fuel (stored in
+// 0.01 l, hence the round_div) -- tripA is reset by the driver on refuelling.
+// The real ADC tank sender is meant to replace this later.
+static uint16_t get_fuel_remain(void) {
+    uint16_t capacity = config.fuel_tank * 10U;
+    uint16_t used = round_div(trips.tripA.fuel, 10U);
+    return used < capacity ? capacity - used : 0;
+}
+
+// Remaining range in km. Both inputs are in 0.1 units (l and l/100km), so the
+// units cancel and the 0.1s drop out: km = remain / avg * 100. 32-bit because
+// 1200 (120 l tank) * 100 doesn't fit 16 bits; clamped for the avg -> 0 end.
+static uint16_t get_range_km(uint16_t fuel_remain, uint16_t fuel_avg) {
+    if (fuel_avg == 0) {
+        return 0;
+    }
+    uint32_t km = ((uint32_t) fuel_remain * 100UL + (fuel_avg >> 1)) / fuel_avg;
+    return km > 0xFFFF ? 0xFFFF : (uint16_t) km;
 }
 #endif
 
@@ -965,8 +1031,9 @@ void fill_live_data() {
     }
 
 #ifdef CONTINUOUS_DATA_SUPPORT
-    data.cd_speed = get_speed((uint16_t) cd_kmh);
-    data.cd_fuel_instant = get_instant_fuel(cd_fuel, cd_kmh, data.cd_speed >= drive_min_speed);
+    data.fuel_avg_per_km = continuous_data_fl != 0 ? get_fuel_avg_per_km() : 0;
+    data.fuel_remain = get_fuel_remain();
+    data.range_km = get_range_km(data.fuel_remain, data.fuel_avg_per_km);
 #endif
 
 }
@@ -993,9 +1060,6 @@ void set_consts() {
 //========================================================================================
 
 flag_t drive_min_speed_fl;
-#ifdef CONTINUOUS_DATA_SUPPORT
-flag_t cd_drive_min_speed_fl;
-#endif
 
 #ifdef TEMPERATURE_SUPPORT
 flag_t temperature_conv_fl;
@@ -1355,14 +1419,6 @@ void fill_misc_values() {
     } else {
         drive_min_speed_fl = 0;
     }
-
-#ifdef CONTINUOUS_DATA_SUPPORT
-    if (data.cd_speed >= drive_min_speed) {
-        cd_drive_min_speed_fl = 1;
-    } else {
-        cd_drive_min_speed_fl = 0;
-    }
-#endif
 
     if (trips.tripA.odo > MAX_ODO_TRIPA) {
         clear_trip(&trips.tripA);

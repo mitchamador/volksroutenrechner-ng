@@ -221,8 +221,20 @@ typedef struct {
     uint16_t fuel_instant;
 
 #ifdef CONTINUOUS_DATA_SUPPORT
-    uint16_t cd_speed;
-    uint16_t cd_fuel_instant;
+    uint16_t fuel_avg_per_km;  // smoothed l/100km (same 0.1 unit as fuel_instant)
+                                // = filtered fuel / filtered distance over the
+                                // last few km, see cd below. Always l/100km, no
+                                // low-speed l/h switch: the denominator is real
+                                // covered distance, not an instantaneous speed,
+                                // so the near-zero-speed instability that switch
+                                // existed for doesn't apply here.
+    uint16_t fuel_remain;      // virtual tank, 0.1 l: config.fuel_tank minus what
+                                // trips.tripA has burned since it was last reset
+                                // (reset tripA = refuelled)
+    uint16_t range_km;         // remaining range, km = fuel_remain / fuel_avg_per_km.
+                                // Meaningful only while continuous_data_fl != 0
+                                // (0 before the filter has enough history, same
+                                // as an empty tank -- check the flag to tell apart)
 #endif
 
 } live_data_t;
@@ -292,6 +304,16 @@ typedef struct {
     uint8_t filter;                      // filter value (2^filter)
 } filtered_value_t;                      // 5 bytes
 
+// Input type of calc_filtered_value(). 32 bits where continuous data needs
+// it (per-segment fuel/distance sums don't fit 16 bits, and `v << filter`
+// would also overflow in 16-bit int arithmetic); stays 16 bits otherwise so
+// targets without CONTINUOUS_DATA_SUPPORT (pic16f876a) compile exactly as before.
+#ifdef CONTINUOUS_DATA_SUPPORT
+typedef uint32_t filter_in_t;
+#else
+typedef uint16_t filter_in_t;
+#endif
+
 typedef void (*handle)(filtered_value_t *);
 
 typedef struct {
@@ -301,13 +323,32 @@ typedef struct {
 } adc_item_t;
 
 typedef struct {
-    filtered_value_t f_kmh;             // filtered speed (pulses) value
-    uint8_t filter;                     // filter value for both speed and fuel (2^filter)
-    filtered_value_t f_fuel;            // filtered fuel (timer overflow) value
-    uint8_t dummy;                      // dummy for word align
-    uint16_t time;                      // current time
-    uint16_t time_threshold;            // time threshold for filtered value's readiness/increase filter value
-} continuous_data_t;                    // 16 bytes total (16 bytes eeprom block)
+    uint8_t filter;                     // filter value for f_fuel/f_odo (2^filter)
+    filtered_value_t f_fuel;            // smoothed fuel (raw pulses) per closed segment
+    filtered_value_t f_odo;             // smoothed distance (pulses) per closed segment
+                                         // -- l/100km is f_fuel/f_odo, computed only
+                                         // for display (see get_fuel_avg_per_km()),
+                                         // so the ISR does no mul/div at all
+    uint32_t range_km_temp;             // real distance (pulses) represented by
+                                         // segments closed since the last filter
+                                         // strengthening step -- grows by the
+                                         // *actual* distance each segment covered,
+                                         // not by "+1 per segment", so a string of
+                                         // short timeout-forced segments (e.g.
+                                         // stuck in traffic) doesn't ripen the
+                                         // filter faster than real km would
+    uint32_t range_km_threshold;        // range_km_temp threshold (pulses) for the
+                                         // next filter strengthening step
+    uint16_t seg_odo_temp;              // distance (pulses) accumulated in the
+                                         // current, not-yet-closed km segment
+    uint32_t seg_fuel_accum;            // fuel accumulated in the same segment
+                                         // (keeps growing across idle-only ticks
+                                         // too -- see core.c tick handler)
+    uint16_t seg_time;                  // seconds elapsed in the current segment,
+                                         // for the CD_SEGMENT_TIMEOUT fallback
+} continuous_data_t;                    // ~27 bytes + compiler padding (was 16) --
+                                         // check EEPROM_CONTINUOUS_DATA_ADDRESS has
+                                         // room, it's the last block in the chain
 
 extern config_t config;
 extern trips_t trips;
@@ -385,14 +426,24 @@ extern volatile uint8_t timeout_temperature;
 
 #ifdef CONTINUOUS_DATA_SUPPORT
 
-// continuous data parameters
-#define CD_FILTER_VALUE_MIN      6
-#define CD_FILTER_VALUE_MAX      9
-#define CD_TIME_THRESHOLD_INIT   ((1 << CD_FILTER_VALUE_MIN) * 6)
+// continuous data parameters -- retuned for per-km sampling (was per-second
+// raw pulse smoothing, hence the very different old values: 6/9/384s).
+// Starting points only, meant to be adjusted against real driving:
+// MIN=2/MAX=5 -> f_fuel settles at 1/32 after 2+4+8 = 14 real km.
+#define CD_FILTER_VALUE_MIN           2
+#define CD_FILTER_VALUE_MAX           5
+// Runtime expression (depends on config.odo_const, loaded from EEPROM by
+// the time cd_init() runs), not a compile-time constant despite the name --
+// same role CD_TIME_THRESHOLD_INIT used to play for cd.time_threshold.
+#define CD_RANGE_KM_THRESHOLD_INIT     ((uint32_t) config.odo_const * 2UL)
+// Seconds of *movement* (see the kmh_tmp > 0 gate in core.c) -- close the
+// current segment even if a real km isn't reached (slow traffic); the
+// partial distance is simply fed as-is, no extrapolation needed since
+// fuel and distance are filtered separately. Starting point, needs tuning.
+#define CD_SEGMENT_TIMEOUT             120
 
 extern continuous_data_t cd;
 extern flag_t continuous_data_fl;
-extern volatile uint16_t cd_kmh, cd_fuel;
 void cd_init(void);
 void cd_increment_filter(void);
 #endif
@@ -455,9 +506,6 @@ extern void journal_check_eeprom(void);
 //========================================================================================
 
 extern flag_t drive_min_speed_fl;
-#ifdef CONTINUOUS_DATA_SUPPORT
-extern flag_t cd_drive_min_speed_fl;
-#endif
 
 #ifdef TEMPERATURE_SUPPORT
 extern flag_t temperature_conv_fl;
