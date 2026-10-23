@@ -748,6 +748,9 @@ typedef enum {
     selected_param_tripC_odometer,
     selected_param_fuel_duration,
     selected_param_main_odo,
+#ifdef CONTINUOUS_DATA_SUPPORT
+    selected_param_range_km,
+#endif
     selected_param_total
 } selected_param_t;
 
@@ -773,6 +776,14 @@ void print_selected_param1(uint8_t cursor_pos, align_t align) {
         case selected_param_fuel_duration:
             print_field(cursor_pos, resolve_fuel_duration_field(), align);
             break;
+#ifdef CONTINUOUS_DATA_SUPPORT
+        case selected_param_range_km:
+            if (continuous_data_fl != 0) {
+                print_field(cursor_pos, resolve_range_field(data.range_km), align);
+            } else {
+                print_field(cursor_pos, (field_t) { .value = 0, .frac = VALUE_EMPTY, .pos_prefix = POS_RANGE, .pos_suffix = POS_NONE }, align);
+            }
+#endif
     }
 }
 
@@ -1102,7 +1113,7 @@ void screen_main(void) {
                     print_field(LCD_CURSOR_POS_11, resolve_range_field(data.range_km), ALIGN_RIGHT);
                 } else {
                     print_field(LCD_CURSOR_POS_10, (field_t) { .value = 0, .frac = VALUE_EMPTY, .pos_prefix = POS_NONE, .pos_suffix = POS_LKM }, ALIGN_LEFT);
-                    print_field(LCD_CURSOR_POS_11, (field_t) { .value = 0, .frac = VALUE_EMPTY, .pos_prefix = POS_NONE, .pos_suffix = POS_KM }, ALIGN_RIGHT);
+                    print_field(LCD_CURSOR_POS_11, (field_t) { .value = 0, .frac = VALUE_EMPTY, .pos_prefix = POS_RANGE, .pos_suffix = POS_KM }, ALIGN_RIGHT);
                 }
                 break;
 #endif

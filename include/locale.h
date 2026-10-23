@@ -27,6 +27,9 @@ typedef enum {
     POS_MIN,
     POS_MAX,        
     POS_MS,        
+#if defined(CONTINUOUS_DATA_SUPPORT)
+    POS_RANGE,
+#endif
 #if !defined(UI_16X2_LEGACY)
     // POS_PLUS/POS_MINUS pull 2 extra symbols_array entries into every
     // build that includes this header -- ui_16x2_legacy.c (pic16f876a)
@@ -439,6 +442,7 @@ typedef enum {
 #define SYMBOL_POS_MS     'm', 's'
 #define SYMBOL_POS_PLUS   '+'
 #define SYMBOL_POS_MINUS  '-'
+#define SYMBOL_POS_RANGE  '>'
 #else
 #define SYMBOL_POS_HOUR   0xC0
 #define SYMBOL_POS_LITR   0xBB
@@ -451,6 +455,7 @@ typedef enum {
 #define SYMBOL_POS_MS     0xBC, 0x63
 #define SYMBOL_POS_PLUS   '+'
 #define SYMBOL_POS_MINUS  '-'
+#define SYMBOL_POS_RANGE  '>'
 #endif
 
 #elif defined(LCD_SSD1322_1602)
@@ -468,6 +473,7 @@ typedef enum {
 #define SYMBOL_POS_MIN    '>'
 #define SYMBOL_POS_MAX    '<'
 #define SYMBOL_POS_MS     0x0F, 0x10
+#define SYMBOL_POS_RANGE  '>'
 #define SYMBOL_POS_PLUS   '+'
 #define SYMBOL_POS_MINUS  '-'
 
@@ -486,6 +492,7 @@ typedef enum {
 #define SYMBOL_POS_MIN    0x13
 #define SYMBOL_POS_MAX    0x12
 #define SYMBOL_POS_MS     'm', 's'
+#define SYMBOL_POS_RANGE  '>'
 #define SYMBOL_POS_PLUS   '+'
 #define SYMBOL_POS_MINUS  '-'
 
@@ -504,6 +511,11 @@ typedef enum {
 #define _SYMBOL_POS_MIN   0xFF, SYMBOL_POS_MIN,
 #define _SYMBOL_POS_MAX   0xFF, SYMBOL_POS_MAX,
 #define _SYMBOL_POS_MS    0xFF, SYMBOL_POS_MS,
+#if defined(CONTINUOUS_DATA_SUPPORT)
+#define _SYMBOL_POS_RANGE 0xFF, SYMBOL_POS_RANGE,
+#else
+#define _SYMBOL_POS_RANGE
+#endif
 #if !defined(UI_16X2_LEGACY)
 #define _SYMBOL_POS_PLUS  0xFF, SYMBOL_POS_PLUS,
 #define _SYMBOL_POS_MINUS 0xFF, SYMBOL_POS_MINUS,
@@ -527,6 +539,7 @@ typedef enum {
         _SYMBOL_POS_MIN           \
         _SYMBOL_POS_MAX           \
         _SYMBOL_POS_MS            \
+        _SYMBOL_POS_RANGE         \
         _SYMBOL_POS_PLUS          \
         _SYMBOL_POS_MINUS         \
         _SYMBOL_POS_NONE          \

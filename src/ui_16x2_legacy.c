@@ -346,7 +346,7 @@ void print_range(uint8_t cursor_pos, align_t align) {
         range_km = round_div(data.range_km, 10) * 10;        
 
     }
-    print_value(cursor_pos, range_km, VALUE_EMPTY | 0, POS_COMPOSE(POS_NONE, POS_KM), align);
+    print_value(cursor_pos, range_km, 0, POS_COMPOSE(POS_RANGE, POS_KM), align);
 }
 #endif
 
@@ -798,6 +798,9 @@ typedef enum {
     selected_param_tripC_odometer,
     selected_param_fuel_duration,
     selected_param_main_odo,
+#ifdef CONTINUOUS_DATA_SUPPORT
+    selected_param_range_km,
+#endif
     selected_param_total
 } selected_param_t;
 
@@ -823,6 +826,14 @@ void print_selected_param1(uint8_t cursor_pos, align_t align) {
         case selected_param_fuel_duration:
             print_fuel_duration(cursor_pos, align);
             break;
+#ifdef CONTINUOUS_DATA_SUPPORT
+        case selected_param_range_km:
+            if (continuous_data_fl != 0) {
+                print_range(cursor_pos, align);
+            } else {
+                print_value(cursor_pos, 0, VALUE_EMPTY | 0, POS_COMPOSE(POS_RANGE, POS_NONE), align);
+            }
+#endif
     }
 }
 
@@ -1153,9 +1164,8 @@ void screen_main(void) {
                     print_fuel(LCD_CURSOR_POS_10, data.fuel_avg_per_km, POS_LKM, ALIGN_LEFT);
                     print_range(LCD_CURSOR_POS_11, ALIGN_RIGHT);
                 } else {
-                    uint8_t len = strcpy2(buf, (char *) &empty_string, 0);
-                    lcd_print_half_width2(LCD_CURSOR_POS_10, len, POS_NONE, POS_LKM, ALIGN_LEFT);
-                    lcd_print_half_width2(LCD_CURSOR_POS_11, len, POS_NONE, POS_KM, ALIGN_RIGHT);
+                    print_value(LCD_CURSOR_POS_10, 0, VALUE_EMPTY | 0, POS_COMPOSE(POS_NONE, POS_LKM), ALIGN_LEFT);
+                    print_value(LCD_CURSOR_POS_11, 0, VALUE_EMPTY | 0, POS_COMPOSE(POS_RANGE, POS_KM), ALIGN_RIGHT);
                 }
                 break;
 #endif

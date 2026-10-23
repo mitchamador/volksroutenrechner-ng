@@ -93,7 +93,7 @@ field_t resolve_range_field(uint16_t range_km) {
     if (range_km > 9990) {
         range_km = 9990;
     }
-    return (field_t) { .value = (uint24_t) ((range_km + 5) / 10 * 10), .frac = VALUE_EMPTY | 0, .pos_prefix = POS_NONE, .pos_suffix = POS_KM };
+    return (field_t) { .value = (uint24_t) ((range_km + 5) / 10 * 10), .frac = 0, .pos_prefix = POS_RANGE, .pos_suffix = POS_KM };
 }
 #endif
 
