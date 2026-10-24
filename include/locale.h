@@ -485,14 +485,14 @@ typedef enum {
 #define SYMBOL_POS_LH     0x06, 0x07
 #define SYMBOL_POS_HOUR   'h'
 #define SYMBOL_POS_LITR   'l'
-#define SYMBOL_POS_VOLT   'V'
-#define SYMBOL_POS_KM     'k', 'm'
+#define SYMBOL_POS_VOLT   'v'
+#define SYMBOL_POS_KM     0x08, 0x09
 #define SYMBOL_POS_SEC    's'
-#define SYMBOL_POS_CELS   0x0A
+#define SYMBOL_POS_CELS   0x0C
 #define SYMBOL_POS_MIN    0x13
 #define SYMBOL_POS_MAX    0x12
 #define SYMBOL_POS_MS     'm', 's'
-#define SYMBOL_POS_RANGE  '>'
+#define SYMBOL_POS_RANGE  0x0A, 0x0B
 #define SYMBOL_POS_PLUS   '+'
 #define SYMBOL_POS_MINUS  '-'
 
