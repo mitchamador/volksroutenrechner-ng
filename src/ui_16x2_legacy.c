@@ -32,6 +32,14 @@ static params_t params = {0, 0, 0};
 static uint8_t service_param = 0;
 #endif
 
+#ifdef CONTINUOUS_DATA_SUPPORT
+// What cell 01 of the engine-off main screen shows (off_param_t). Kept in
+// config's spare bits (config.main_off_param) rather than in params_t, which
+// is declared in ui_16x2.h; unpacked here for the same reason as service_param.
+// An out-of-range stored value is folded back to 0 by select_param().
+static uint8_t main_off_param = 0;
+#endif
+
 // Set once per screen_main() call, right before its 3 uses (2 directly in
 // screen_main(), 1 in print_selected_param1() which screen_main() calls).
 // Packs a core.h sensor index (TEMP_OUT/TEMP_IN) together with print_temp()'s
@@ -51,6 +59,9 @@ void ui_restore_state(void) {
 #ifdef SERVICE_COUNTERS_SUPPORT
     service_param = config.service_param;
 #endif
+#ifdef CONTINUOUS_DATA_SUPPORT
+    main_off_param = config.main_off_param;
+#endif
 }
 
 // Inverse of ui_restore_state(): packs the current params/service_param
@@ -60,6 +71,9 @@ void ui_save_state(void) {
     config.main_add_param = params.main_add;
 #ifdef SERVICE_COUNTERS_SUPPORT
     config.service_param = service_param;
+#endif
+#ifdef CONTINUOUS_DATA_SUPPORT
+    config.main_off_param = main_off_param;
 #endif
 }
         
@@ -804,6 +818,17 @@ typedef enum {
     selected_param_total
 } selected_param_t;
 
+#ifdef CONTINUOUS_DATA_SUPPORT
+// Range, or dashes while the consumption filter has no history yet.
+static void print_range_param(uint8_t cursor_pos, align_t align) {
+    if (continuous_data_fl != 0) {
+        print_range(cursor_pos, align);
+    } else {
+        print_value(cursor_pos, 0, VALUE_EMPTY | 0, POS_COMPOSE(POS_RANGE, POS_NONE), align);
+    }
+}
+#endif
+
 void print_selected_param1(uint8_t cursor_pos, align_t align) {
     switch (select_param(&params.main, selected_param_total)) {
 #if defined(TEMPERATURE_SUPPORT)
@@ -828,14 +853,34 @@ void print_selected_param1(uint8_t cursor_pos, align_t align) {
             break;
 #ifdef CONTINUOUS_DATA_SUPPORT
         case selected_param_range_km:
-            if (continuous_data_fl != 0) {
-                print_range(cursor_pos, align);
-            } else {
-                print_value(cursor_pos, 0, VALUE_EMPTY | 0, POS_COMPOSE(POS_RANGE, POS_NONE), align);
-            }
+            print_range_param(cursor_pos, align);
+            break;
 #endif
     }
 }
+
+#ifdef CONTINUOUS_DATA_SUPPORT
+typedef enum {
+    off_param_main_odo,
+    off_param_range_km,
+    off_param_total
+} off_param_t;
+
+// Cell 01 of the engine-off main screen: main odometer or remaining range,
+// flipped with a short key2 press (free on that screen while the engine is
+// off -- print_selected_param1() isn't reached in that state) and remembered
+// across power cycles in config.main_off_param.
+void print_off_param(uint8_t cursor_pos, align_t align) {
+    switch (select_param(&main_off_param, off_param_total)) {
+        case off_param_range_km:
+            print_range_param(cursor_pos, align);
+            break;
+        default:
+            print_main_odo(cursor_pos, align);
+            break;
+    }
+}
+#endif
 
 #ifdef EXTENDED_ACCELERATION_MEASUREMENT
 accel_meas_limits_t accel_meas_limits[4] = {
@@ -985,7 +1030,7 @@ void screen_main(void) {
 
     //  main_screen_page == 0
     //  1) drive_min_speed_fl == 0 && motor_fl == 0 (engine off)
-    //  time            main_odo
+    //  time            main_odo / range_km (key2, CONTINUOUS_DATA_SUPPORT)
     //  temp/odo        voltage
     //
     //  2) drive_min_speed_fl == 0 && motor_fl != 0 (idling)
@@ -1044,7 +1089,11 @@ void screen_main(void) {
         }
 
         if (drive_min_speed_fl == 0 && motor_fl == 0) {
+#ifdef CONTINUOUS_DATA_SUPPORT
+            print_off_param(LCD_CURSOR_POS_01, ALIGN_RIGHT);
+#else
             print_main_odo(LCD_CURSOR_POS_01, ALIGN_RIGHT);
+#endif
         } else {
             print_taho(LCD_CURSOR_POS_01, ALIGN_RIGHT);
         }

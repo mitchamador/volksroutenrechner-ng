@@ -207,7 +207,7 @@ typedef struct {
 
         struct {
             uint8_t lcd_contrast    : 4;
-            uint8_t dummy1          : 4;
+            uint8_t main_off_param  : 4;    // engine-off main screen, cell 01 (UI-owned, see ui_16x2*.c)
             uint8_t fuel_tank;
         };
     };
