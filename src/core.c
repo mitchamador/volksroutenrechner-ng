@@ -500,14 +500,21 @@ void int_main_timer_overflow() {
         // computed for display (get_fuel_avg_per_km()), so there is no mul/div
         // here -- this runs in the timer interrupt.
         //
-        // Gated on kmh_tmp > 0, applied to fuel AND distance alike: fuel burned
-        // while standing (idle, long red light) has no distance to be divided
-        // by, and would otherwise pile up and turn into a huge sample on the
-        // next km. Idle fuel still reaches the remaining-fuel figure through
-        // trips.tripA.fuel; it just doesn't pollute the per-km rate. (Not
-        // drive_fl: it is set by a speed pulse and cleared from the main loop
-        // only once data.speed == 0, i.e. it lags a tick behind kmh_tmp.)
-        if (motor_fl != 0 && kmh_tmp > 0) {
+        // Distance only accumulates while moving (kmh_tmp > 0), but fuel burned
+        // while standing with the engine running (warm-up, red lights) is
+        // counted into the current segment too, up to CD_IDLE_CAP seconds per
+        // segment: it is a big share of short city trips, and leaving it out
+        // made the range far too optimistic. The cap keeps one long stop from
+        // turning into a huge sample; the fuel above it still reaches the
+        // remaining-fuel figure through trips.tripA.fuel. (Not drive_fl for the
+        // moving test: it is set by a speed pulse and cleared from the main
+        // loop only once data.speed == 0, i.e. it lags a tick behind kmh_tmp.)
+        if (motor_fl != 0 && kmh_tmp == 0) {
+            if (cd.seg_idle_time < CD_IDLE_CAP) {
+                cd.seg_idle_time++;
+                cd.seg_fuel_accum += fuel_tmp;
+            }
+        } else if (motor_fl != 0) {
             cd.seg_odo_temp += kmh_tmp;
             cd.seg_fuel_accum += fuel_tmp;
             cd.seg_time++;
@@ -529,6 +536,7 @@ void int_main_timer_overflow() {
                 cd.seg_odo_temp = 0;
                 cd.seg_fuel_accum = 0;
                 cd.seg_time = 0;
+                cd.seg_idle_time = 0;
             }
         }
 #endif
@@ -887,6 +895,7 @@ void cd_init() {
         cd.seg_odo_temp = 0;
         cd.seg_fuel_accum = 0;
         cd.seg_time = 0;
+        cd.seg_idle_time = 0;
     } else if (cd.filter > CD_FILTER_VALUE_MIN) {
         continuous_data_fl = 1;
     }
@@ -935,12 +944,20 @@ static uint16_t get_fuel_remain(void) {
 // Remaining range in km. Both inputs are in 0.1 units (l and l/100km), so the
 // units cancel and the 0.1s drop out: km = remain / avg * 100. 32-bit because
 // 1200 (120 l tank) * 100 doesn't fit 16 bits; clamped for the avg -> 0 end.
+// Below RANGE_LOW_KM the result is scaled down so that it reads 0 while
+// RANGE_RESERVE_KM real km are left (see core.h).
 static uint16_t get_range_km(uint16_t fuel_remain, uint16_t fuel_avg) {
     if (fuel_avg == 0) {
         return 0;
     }
     uint32_t km = ((uint32_t) fuel_remain * 100UL + (fuel_avg >> 1)) / fuel_avg;
-    return km > 0xFFFF ? 0xFFFF : (uint16_t) km;
+    if (km >= RANGE_LOW_KM) {
+        return km > 0xFFFF ? 0xFFFF : (uint16_t) km;
+    }
+    if (km <= RANGE_RESERVE_KM) {
+        return 0;
+    }
+    return (uint16_t) ((((uint16_t) km - RANGE_RESERVE_KM) * RANGE_LOW_KM) / (RANGE_LOW_KM - RANGE_RESERVE_KM));
 }
 #endif
 

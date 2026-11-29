@@ -231,7 +231,9 @@ typedef struct {
     uint16_t fuel_remain;      // virtual tank, 0.1 l: config.fuel_tank minus what
                                 // trips.tripA has burned since it was last reset
                                 // (reset tripA = refuelled)
-    uint16_t range_km;         // remaining range, km = fuel_remain / fuel_avg_per_km.
+    uint16_t range_km;         // remaining range, km = fuel_remain / fuel_avg_per_km,
+                                // scaled down below RANGE_LOW_KM so it reads 0 while
+                                // RANGE_RESERVE_KM real km are left (see below).
                                 // Meaningful only while continuous_data_fl != 0
                                 // (0 before the filter has enough history, same
                                 // as an empty tank -- check the flag to tell apart)
@@ -346,7 +348,14 @@ typedef struct {
                                          // too -- see core.c tick handler)
     uint16_t seg_time;                  // seconds elapsed in the current segment,
                                          // for the CD_SEGMENT_TIMEOUT fallback
-} continuous_data_t;                    // ~27 bytes + compiler padding (was 16) --
+    uint16_t seg_idle_time;             // seconds of standing-with-engine-on fuel
+                                         // already counted into this segment, capped
+                                         // by CD_IDLE_CAP. Last member on purpose:
+                                         // the offsets of the fields above stay put,
+                                         // so a stored block remains readable (the
+                                         // new bytes read as leftover EEPROM content
+                                         // until the first segment closes)
+} continuous_data_t;                    // ~29 bytes + compiler padding (was 16) --
                                          // check EEPROM_CONTINUOUS_DATA_ADDRESS has
                                          // room, it's the last block in the chain
 
@@ -441,6 +450,28 @@ extern volatile uint8_t timeout_temperature;
 // partial distance is simply fed as-is, no extrapolation needed since
 // fuel and distance are filtered separately. Starting point, needs tuning.
 #define CD_SEGMENT_TIMEOUT             120
+// Seconds of fuel burned while standing with the engine running that one
+// segment is allowed to take into the rate. Idling (warm-up, red lights) is a
+// large part of short city trips and without it the range comes out far too
+// optimistic; the cap stops a single long stop from skewing the next ~30 km.
+// Should exceed a typical warm-up (5-6 min) -- tune on the road.
+#define CD_IDLE_CAP                    600
+
+// Range reserve. Below RANGE_LOW_KM the range is not shown as calculated but
+// scaled down linearly, so that it reaches 0 while RANGE_RESERVE_KM real km are
+// still left (and stays continuous at RANGE_LOW_KM itself):
+//   shown = (real - RANGE_RESERVE_KM) * RANGE_LOW_KM / (RANGE_LOW_KM - RANGE_RESERVE_KM)
+// get_range_km() does this in 16 bits, so (RANGE_LOW_KM - RANGE_RESERVE_KM) *
+// RANGE_LOW_KM -- the biggest intermediate product -- must fit uint16_t; the
+// checks below enforce that.
+#define RANGE_LOW_KM                   100U
+#define RANGE_RESERVE_KM               30U
+#if RANGE_RESERVE_KM >= RANGE_LOW_KM
+#error "RANGE_RESERVE_KM must be less than RANGE_LOW_KM"
+#endif
+#if ((RANGE_LOW_KM - RANGE_RESERVE_KM) * RANGE_LOW_KM) > 0xFFFF
+#error "(RANGE_LOW_KM - RANGE_RESERVE_KM) * RANGE_LOW_KM must fit uint16_t"
+#endif
 
 extern continuous_data_t cd;
 extern flag_t continuous_data_fl;
