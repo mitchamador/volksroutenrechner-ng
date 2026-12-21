@@ -89,6 +89,30 @@ else
   DEPS := $(OBJS:.o=.d)
 endif
 
+CUSTOM_EEPROM_FILES := ../include/eeprom_custom.h ../include/journal_eeprom_custom.h
+CUSTOM_VERSION_FILE := ../include/version_custom.h
+# kept apart from CPPFLAGS, so these are not passed on to sub-makes by release
+CUSTOM_FLAGS :=
+
+ifndef NO_CUSTOM_EEPROM
+CUSTOM_EEPROM_FOUND := $(wildcard $(CUSTOM_EEPROM_FILES))
+ifeq ($(words $(CUSTOM_EEPROM_FOUND)),2)
+CUSTOM_FLAGS += -DCUSTOM_EEPROM
+else ifneq ($(CUSTOM_EEPROM_FOUND),)
+$(warning only $(CUSTOM_EEPROM_FOUND) found, using default EEPROM data)
+endif
+endif
+
+ifndef NO_CUSTOM_VERSION
+ifneq ($(and $(filter build release version,$(MAKECMDGOALS)),$(filter-out 0,$(or $(VERSION),1))),)
+# generate at parse time, before any object is compiled
+$(shell sh version.cmd > $(CUSTOM_VERSION_FILE).tmp && mv $(CUSTOM_VERSION_FILE).tmp $(CUSTOM_VERSION_FILE))
+CUSTOM_FLAGS += -DCUSTOM_VERSION
+else ifneq ($(wildcard $(CUSTOM_VERSION_FILE)),)
+CUSTOM_FLAGS += -DCUSTOM_VERSION
+endif
+endif
+
 VPATH = ..
 
 -include $(DEPS)
@@ -130,16 +154,16 @@ ifneq ($(OUTDIR),)
 	$(eval OUTDIR_FIRMWARE=${OUTDIR})
 endif
 ifdef XC8-TOOLCHAIN
-	MCU=pic16f876a $(MAKE) -f $(firstword $(MAKEFILE_LIST)) CPPFLAGS=${CPPFLAGS} LDFLAGS=${LDFLAGS} OUTDIR=${OUTDIR_FIRMWARE} build
-#	MCU=pic16f1936 $(MAKE) -f $(firstword $(MAKEFILE_LIST)) CPPFLAGS=${CPPFLAGS} LDFLAGS=${LDFLAGS} OUTDIR=${OUTDIR_FIRMWARE} build
-	MCU=pic16f1938 $(MAKE) -f $(firstword $(MAKEFILE_LIST)) CPPFLAGS=${CPPFLAGS} LDFLAGS=${LDFLAGS} OUTDIR=${OUTDIR_FIRMWARE} build
-#	MCU=pic18f242 $(MAKE) -f $(firstword $(MAKEFILE_LIST)) CPPFLAGS=${CPPFLAGS} LDFLAGS=${LDFLAGS} OUTDIR=${OUTDIR_FIRMWARE} build
-	MCU=pic18f252 $(MAKE) -f $(firstword $(MAKEFILE_LIST)) CPPFLAGS=${CPPFLAGS} LDFLAGS=${LDFLAGS} OUTDIR=${OUTDIR_FIRMWARE} build
+	MCU=pic16f876a $(MAKE) -f $(firstword $(MAKEFILE_LIST)) CPPFLAGS="${CPPFLAGS}" LDFLAGS="${LDFLAGS}" NO_CUSTOM_EEPROM=1 VERSION=0 OUTDIR=${OUTDIR_FIRMWARE} build
+#	MCU=pic16f1936 $(MAKE) -f $(firstword $(MAKEFILE_LIST)) CPPFLAGS="${CPPFLAGS}" LDFLAGS="${LDFLAGS}" NO_CUSTOM_EEPROM=1 VERSION=0 OUTDIR=${OUTDIR_FIRMWARE} build
+	MCU=pic16f1938 $(MAKE) -f $(firstword $(MAKEFILE_LIST)) CPPFLAGS="${CPPFLAGS}" LDFLAGS="${LDFLAGS}" NO_CUSTOM_EEPROM=1 VERSION=0 OUTDIR=${OUTDIR_FIRMWARE} build
+#	MCU=pic18f242 $(MAKE) -f $(firstword $(MAKEFILE_LIST)) CPPFLAGS="${CPPFLAGS}" LDFLAGS="${LDFLAGS}" NO_CUSTOM_EEPROM=1 VERSION=0 OUTDIR=${OUTDIR_FIRMWARE} build
+	MCU=pic18f252 $(MAKE) -f $(firstword $(MAKEFILE_LIST)) CPPFLAGS="${CPPFLAGS}" LDFLAGS="${LDFLAGS}" NO_CUSTOM_EEPROM=1 VERSION=0 OUTDIR=${OUTDIR_FIRMWARE} build
 endif
 ifdef AVR-GCC-TOOLCHAIN
-#	MCU=atmega168p $(MAKE) -f $(firstword $(MAKEFILE_LIST)) CPPFLAGS=${CPPFLAGS} LDFLAGS=${LDFLAGS} OUTDIR=${OUTDIR_FIRMWARE} build
-	MCU=atmega328p $(MAKE) -f $(firstword $(MAKEFILE_LIST)) CPPFLAGS=${CPPFLAGS} LDFLAGS=${LDFLAGS} OUTDIR=${OUTDIR_FIRMWARE} build
-#	MCU=atmega328p ARDUINO=1 $(MAKE) -f $(firstword $(MAKEFILE_LIST)) CPPFLAGS=${CPPFLAGS} LDFLAGS=${LDFLAGS} OUTDIR=${OUTDIR_FIRMWARE} build
+#	MCU=atmega168p $(MAKE) -f $(firstword $(MAKEFILE_LIST)) CPPFLAGS="${CPPFLAGS}" LDFLAGS="${LDFLAGS}" NO_CUSTOM_EEPROM=1 VERSION=0 OUTDIR=${OUTDIR_FIRMWARE} build
+	MCU=atmega328p $(MAKE) -f $(firstword $(MAKEFILE_LIST)) CPPFLAGS="${CPPFLAGS}" LDFLAGS="${LDFLAGS}" NO_CUSTOM_EEPROM=1 VERSION=0 OUTDIR=${OUTDIR_FIRMWARE} build
+#	MCU=atmega328p ARDUINO=1 $(MAKE) -f $(firstword $(MAKEFILE_LIST)) CPPFLAGS="${CPPFLAGS}" LDFLAGS="${LDFLAGS}" NO_CUSTOM_EEPROM=1 VERSION=0 OUTDIR=${OUTDIR_FIRMWARE} build
 endif
 
 clobber:
@@ -168,17 +192,17 @@ endif
 ${OBJECTDIR}/${IMAGE_TYPE}/%.o : %.c
 	@${MKDIR} "${OBJECTDIR}/${IMAGE_TYPE}/src"
 ifeq ($(DEBUG),1)
-	${CC} $(CPPFLAGS) -o $@ -mmcu=$(MCU) -std=gnu11 -fno-fat-lto-objects -MD -Og -DDEBUG -ffunction-sections -fdata-sections -flto -funsigned-char -funsigned-bitfields -fpack-struct -fshort-enums $(MP_EXTRA_CC_PRE) -I../include -I../src -c $<
+	${CC} $(CPPFLAGS) $(CUSTOM_FLAGS) -o $@ -mmcu=$(MCU) -std=gnu11 -fno-fat-lto-objects -MD -Og -DDEBUG -ffunction-sections -fdata-sections -flto -funsigned-char -funsigned-bitfields -fpack-struct -fshort-enums $(MP_EXTRA_CC_PRE) -I../include -I../src -c $<
 else
-	${CC} $(CPPFLAGS) -o $@ -mmcu=$(MCU) -std=gnu11 -fno-fat-lto-objects -MD -Os -ffunction-sections -fdata-sections -flto -funsigned-char -funsigned-bitfields -fpack-struct -fshort-enums -mcall-prologues $(MP_EXTRA_CC_PRE) -I../include -I../src -c $<
+	${CC} $(CPPFLAGS) $(CUSTOM_FLAGS) -o $@ -mmcu=$(MCU) -std=gnu11 -fno-fat-lto-objects -MD -Os -ffunction-sections -fdata-sections -flto -funsigned-char -funsigned-bitfields -fpack-struct -fshort-enums -mcall-prologues $(MP_EXTRA_CC_PRE) -I../include -I../src -c $<
 endif
 
 ${OBJECTDIR}/${IMAGE_TYPE}/%.p1 : %.c
 	@${MKDIR} "${OBJECTDIR}/${IMAGE_TYPE}/src"
 ifeq ($(DEBUG),1)
-	${CC} $(CPPFLAGS) -mcpu=$(MP_PROCESSOR_OPTION) -c -mdfp="${DFP_DIR}/xc8"  -D__DEBUG -fno-short-double -fno-short-float -Os -fasmfile -maddrqual=require -xassembler-with-cpp -I"../include" -mwarn=-3 -Wa,-a -DXPRJ_$(TARGET)=$(CND_CONF)  -msummary=-psect,-class,+mem,-hex,-file  -ginhx32 -Wl,--data-init -mkeep-startup -mno-download $(XC8_OPTIONS) $(COMPARISON_BUILD)  -std=c99 -gcoff -o $@ -c $<
+	${CC} $(CPPFLAGS) $(CUSTOM_FLAGS) -mcpu=$(MP_PROCESSOR_OPTION) -c -mdfp="${DFP_DIR}/xc8"  -D__DEBUG -fno-short-double -fno-short-float -Os -fasmfile -maddrqual=require -xassembler-with-cpp -I"../include" -mwarn=-3 -Wa,-a -DXPRJ_$(TARGET)=$(CND_CONF)  -msummary=-psect,-class,+mem,-hex,-file  -ginhx32 -Wl,--data-init -mkeep-startup -mno-download $(XC8_OPTIONS) $(COMPARISON_BUILD)  -std=c99 -gcoff -o $@ -c $<
 else
-	${CC} $(CPPFLAGS) -mcpu=$(MP_PROCESSOR_OPTION) -c -mdfp="${DFP_DIR}/xc8"  -fno-short-double -fno-short-float -Os -fasmfile -maddrqual=require -xassembler-with-cpp -I"../include" -mwarn=-3 -Wa,-a -DXPRJ_$(TARGET)=$(CND_CONF)  -msummary=-psect,-class,+mem,-hex,-file  -ginhx32 -Wl,--data-init -mkeep-startup -mno-download $(XC8_OPTIONS) $(COMPARISON_BUILD)  -std=c99 -gcoff -o $@ -c $<
+	${CC} $(CPPFLAGS) $(CUSTOM_FLAGS) -mcpu=$(MP_PROCESSOR_OPTION) -c -mdfp="${DFP_DIR}/xc8"  -fno-short-double -fno-short-float -Os -fasmfile -maddrqual=require -xassembler-with-cpp -I"../include" -mwarn=-3 -Wa,-a -DXPRJ_$(TARGET)=$(CND_CONF)  -msummary=-psect,-class,+mem,-hex,-file  -ginhx32 -Wl,--data-init -mkeep-startup -mno-download $(XC8_OPTIONS) $(COMPARISON_BUILD)  -std=c99 -gcoff -o $@ -c $<
 endif
 	@${FIXDEPS} $(patsubst %.p1,%.d,$@) $(SILENT) -rsi ${CC_DIR}../ 
 
@@ -186,7 +210,5 @@ clean:
 	@rm -rf $(OBJECTDIR)
 	@rm -rf $(DISTDIR)
 
-version:
-ifneq ($(VERSION),0)
-	@$(shell sh version.cmd)
-endif
+# the header itself is generated while the Makefile is parsed, see above
+version: ;

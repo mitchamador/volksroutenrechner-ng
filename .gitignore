@@ -14,3 +14,4 @@ proteus/*.workspace
 *.code-workspace
 *.txt
 *.bat
+include/*_custom.h
