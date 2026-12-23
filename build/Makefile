@@ -4,26 +4,14 @@ FIRMWARE := $(or $(FIRMWARE),1)
 ifeq ($(MCU),pic16f876a)
  DFP_DIR := ${XC8-TOOLCHAIN}/packs/PIC16Fxxx_DFP/1.2.33
  MP_PROCESSOR_OPTION := 16F876A
-else ifeq ($(MCU),pic16f1936)
- DFP_DIR := ${XC8-TOOLCHAIN}/packs/PIC12-16F1xxx_DFP/1.2.63
- MP_PROCESSOR_OPTION := 16F1936
 else ifeq ($(MCU),pic16f1938)
  DFP_DIR := ${XC8-TOOLCHAIN}/packs/PIC12-16F1xxx_DFP/1.2.63
  MP_PROCESSOR_OPTION := 16F1938
 else ifeq ($(MCU),pic18f252)
  DFP_DIR := ${XC8-TOOLCHAIN}/packs/PIC18Fxxxx_DFP/1.2.26
  MP_PROCESSOR_OPTION := 18F252
-else ifeq ($(MCU),pic18f242)
- DFP_DIR := ${XC8-TOOLCHAIN}/packs/PIC18Fxxxx_DFP/1.2.26
- MP_PROCESSOR_OPTION := 18F242
 else ifeq ($(MCU),atmega328p)
  MP_PROCESSOR_OPTION := ATMega328P
- ifeq ($(ARDUINO),1)
-  MP_EXTRA_CC_PRE="-DARDUINO"
-  TARGET_SUFFIX=_arduino
- endif
-else ifeq ($(MCU),atmega168p)
- MP_PROCESSOR_OPTION := ATMega168P
 else
  $(error MCU=${MCU} not supported)
 endif
@@ -31,7 +19,19 @@ endif
 ifneq (,$(filter pic16f% pic18f%,$(MCU)))
   CC_DIR=${XC8-TOOLCHAIN}/xc8/bin
   CC=${XC8-TOOLCHAIN}/xc8/bin/xc8-cc
-  FIXDEPS=${XC8-TOOLCHAIN}/xc8/bin/fixDeps
+# XC8 v4.00 needs no license for full optimization, but it also caches const
+# data in free RAM (233 bytes on pic16f1938), which hides the real RAM usage.
+# -fcacheconst=off turns that off. XC8 2.32 does not know the option (error 168),
+# hence the version check. It is a code generation option, so it goes to the link
+# command, through its own variable: release passes LDFLAGS on the command line,
+# and appending to LDFLAGS here would be ignored in that case.
+ifdef XC8-TOOLCHAIN
+  ifneq (,$(filter pic16f193%,$(MCU)))
+    ifneq (,$(findstring V4.,$(shell "$(CC)" --version)))
+      XC8_LDOPTIONS=-fcacheconst=off
+    endif
+  endif
+endif
   AVR_OBJCOPY=${XC8-TOOLCHAIN}/xc8/bin/avr-objcopy
 ifneq (,$(findstring pic16f,$(MCU)))
   # pic16f876a has an 8-level hardware call stack (vs. 16 on the enhanced
@@ -122,7 +122,7 @@ VPATH = ..
 usage:
 	$(info usage:)
 	$(info make XC8-TOOLCHAIN=/path/to/xc8-toolchain or AVR-GCC-TOOLCHAIN=/path/to/avr-gcc-toolchain MCU=TARGET_CPU)
-	$(info TARGET_CPU is one of pic16f876a, pic16f1936, pic16f1938 (default), pic18f242, pic18f252, atmega168p, atmega328p)
+	$(info TARGET_CPU is one of pic16f876a, pic16f1938 (default), pic18f252, atmega328p)
 	$(info creating release:)
 	$(info make XC8-TOOLCHAIN=/path/to/xc8-toolchain AVR-GCC-TOOLCHAIN=/path/to/avr-gcc-toolchain release)
 
@@ -136,16 +136,10 @@ endif
 ifeq ($(EEPROM),1)
 ifneq (,$(filter pic16f876a pic16f1938,$(MCU)))
 	${AVR_OBJCOPY} -b 0 -i 2 -O binary -I elf32-little -j eeprom_data ${DISTDIR}/${IMAGE_TYPE}/${OUTPUTNAME}.production.${DEBUGGABLE_SUFFIX} ../proteus/eeprom_$(MP_PROCESSOR_OPTION).bin
-else
-ifneq (,$(filter pic18f252,$(MCU)))
+else ifneq (,$(filter pic18f252,$(MCU)))
 	${AVR_OBJCOPY} -b 0 -i 1 -O binary -I elf32-little -j eeprom_data ${DISTDIR}/${IMAGE_TYPE}/${OUTPUTNAME}.production.${DEBUGGABLE_SUFFIX} ../proteus/eeprom_$(MP_PROCESSOR_OPTION).bin
-else
-ifneq (,$(filter atmega%,$(MCU)))
-ifneq ($(ARDUINO),1)
+else ifneq (,$(filter atmega%,$(MCU)))
 	${AVR_OBJCOPY} -j .eeprom --set-section-flags=.eeprom=alloc,load --change-section-lma .eeprom=0 --no-change-warnings -O binary ${DISTDIR}/${IMAGE_TYPE}/${OUTPUTNAME}.production.${DEBUGGABLE_SUFFIX} ../proteus/eeprom_$(MP_PROCESSOR_OPTION).bin
-endif
-endif
-endif
 endif
 endif
 
@@ -155,32 +149,24 @@ ifneq ($(OUTDIR),)
 endif
 ifdef XC8-TOOLCHAIN
 	MCU=pic16f876a $(MAKE) -f $(firstword $(MAKEFILE_LIST)) CPPFLAGS="${CPPFLAGS}" LDFLAGS="${LDFLAGS}" NO_CUSTOM_EEPROM=1 VERSION=0 OUTDIR=${OUTDIR_FIRMWARE} build
-#	MCU=pic16f1936 $(MAKE) -f $(firstword $(MAKEFILE_LIST)) CPPFLAGS="${CPPFLAGS}" LDFLAGS="${LDFLAGS}" NO_CUSTOM_EEPROM=1 VERSION=0 OUTDIR=${OUTDIR_FIRMWARE} build
 	MCU=pic16f1938 $(MAKE) -f $(firstword $(MAKEFILE_LIST)) CPPFLAGS="${CPPFLAGS}" LDFLAGS="${LDFLAGS}" NO_CUSTOM_EEPROM=1 VERSION=0 OUTDIR=${OUTDIR_FIRMWARE} build
-#	MCU=pic18f242 $(MAKE) -f $(firstword $(MAKEFILE_LIST)) CPPFLAGS="${CPPFLAGS}" LDFLAGS="${LDFLAGS}" NO_CUSTOM_EEPROM=1 VERSION=0 OUTDIR=${OUTDIR_FIRMWARE} build
 	MCU=pic18f252 $(MAKE) -f $(firstword $(MAKEFILE_LIST)) CPPFLAGS="${CPPFLAGS}" LDFLAGS="${LDFLAGS}" NO_CUSTOM_EEPROM=1 VERSION=0 OUTDIR=${OUTDIR_FIRMWARE} build
 endif
 ifdef AVR-GCC-TOOLCHAIN
-#	MCU=atmega168p $(MAKE) -f $(firstword $(MAKEFILE_LIST)) CPPFLAGS="${CPPFLAGS}" LDFLAGS="${LDFLAGS}" NO_CUSTOM_EEPROM=1 VERSION=0 OUTDIR=${OUTDIR_FIRMWARE} build
 	MCU=atmega328p $(MAKE) -f $(firstword $(MAKEFILE_LIST)) CPPFLAGS="${CPPFLAGS}" LDFLAGS="${LDFLAGS}" NO_CUSTOM_EEPROM=1 VERSION=0 OUTDIR=${OUTDIR_FIRMWARE} build
-#	MCU=atmega328p ARDUINO=1 $(MAKE) -f $(firstword $(MAKEFILE_LIST)) CPPFLAGS="${CPPFLAGS}" LDFLAGS="${LDFLAGS}" NO_CUSTOM_EEPROM=1 VERSION=0 OUTDIR=${OUTDIR_FIRMWARE} build
 endif
 
 clobber:
 	$(info $(MAKEFILE_LIST))
 	MCU=pic16f876a $(MAKE) -f $(firstword $(MAKEFILE_LIST)) clean
-	MCU=pic16f1936 $(MAKE) -f $(firstword $(MAKEFILE_LIST)) clean
 	MCU=pic16f1938 $(MAKE) -f $(firstword $(MAKEFILE_LIST)) clean
-	MCU=pic18f242 $(MAKE) -f $(firstword $(MAKEFILE_LIST)) clean
 	MCU=pic18f252 $(MAKE) -f $(firstword $(MAKEFILE_LIST)) clean
-	MCU=atmega168p $(MAKE) -f $(firstword $(MAKEFILE_LIST)) clean
 	MCU=atmega328p $(MAKE) -f $(firstword $(MAKEFILE_LIST)) clean
-	MCU=atmega328p ARDUINO=1 $(MAKE) -f $(firstword $(MAKEFILE_LIST)) clean
 
 $(TARGET): $(OBJS)
 	@${MKDIR} ${DISTDIR}/${IMAGE_TYPE} 
 ifneq (,$(filter pic16f% pic18f%,$(MCU)))
-	${CC} $(LDFLAGS) -mcpu=$(MP_PROCESSOR_OPTION) -Wl,-Map=${DISTDIR}/${IMAGE_TYPE}/${OUTPUTNAME}.production.map  -DXPRJ_$(TARGET)=$(CND_CONF)  -Wl,--defsym=__MPLAB_BUILD=1   -mdfp="${DFP_DIR}/xc8"  -fno-short-double -fno-short-float -Os -fasmfile -maddrqual=require -xassembler-with-cpp -I"../include" -mwarn=-3 -Wa,-a -msummary=-psect,-class,+mem,-hex,-file  -ginhx32 -Wl,--data-init -mkeep-startup -mno-download $(XC8_OPTIONS) -std=c99 -gcoff $(COMPARISON_BUILD) -Wl,--memorysummary,${DISTDIR}/${IMAGE_TYPE}//memoryfile.xml -o ${DISTDIR}/${IMAGE_TYPE}/${OUTPUTNAME}.production.${OUTPUT_SUFFIX}  ${OBJS}      
+	${CC} $(LDFLAGS) $(XC8_LDOPTIONS) -mcpu=$(MP_PROCESSOR_OPTION) -Wl,-Map=${DISTDIR}/${IMAGE_TYPE}/${OUTPUTNAME}.production.map  -DXPRJ_$(TARGET)=$(CND_CONF)  -Wl,--defsym=__MPLAB_BUILD=1   -mdfp="${DFP_DIR}/xc8"  -fno-short-double -fno-short-float -Os -fasmfile -maddrqual=require -xassembler-with-cpp -I"../include" -mwarn=-3 -Wa,-a -msummary=-psect,-class,+mem,-hex,-file  -ginhx32 -Wl,--data-init -mkeep-startup -mno-download $(XC8_OPTIONS) -std=c99 -gcoff $(COMPARISON_BUILD) -Wl,--memorysummary,${DISTDIR}/${IMAGE_TYPE}//memoryfile.xml -o ${DISTDIR}/${IMAGE_TYPE}/${OUTPUTNAME}.production.${OUTPUT_SUFFIX}  ${OBJS}      
 else
 	${CC} $(LDFLAGS) -gdwarf-2 -Wl,-Map="${DISTDIR}/${IMAGE_TYPE}/${OUTPUTNAME}.production.map" -o ${DISTDIR}/${IMAGE_TYPE}/${OUTPUTNAME}.production.${DEBUGGABLE_SUFFIX} -mmcu=$(MCU) -Os -Wl,--gc-sections -flto -fuse-linker-plugin ${OBJS} 
 	${AVR_OBJCOPY} -O ihex -R .eeprom "${DISTDIR}/${IMAGE_TYPE}/${OUTPUTNAME}.production.${DEBUGGABLE_SUFFIX}" "${DISTDIR}/${IMAGE_TYPE}/${OUTPUTNAME}.production.${OUTPUT_SUFFIX}"
@@ -204,7 +190,12 @@ ifeq ($(DEBUG),1)
 else
 	${CC} $(CPPFLAGS) $(CUSTOM_FLAGS) -mcpu=$(MP_PROCESSOR_OPTION) -c -mdfp="${DFP_DIR}/xc8"  -fno-short-double -fno-short-float -Os -fasmfile -maddrqual=require -xassembler-with-cpp -I"../include" -mwarn=-3 -Wa,-a -DXPRJ_$(TARGET)=$(CND_CONF)  -msummary=-psect,-class,+mem,-hex,-file  -ginhx32 -Wl,--data-init -mkeep-startup -mno-download $(XC8_OPTIONS) $(COMPARISON_BUILD)  -std=c99 -gcoff -o $@ -c $<
 endif
-	@${FIXDEPS} $(patsubst %.p1,%.d,$@) $(SILENT) -rsi ${CC_DIR}../ 
+# Make the .d file written by XC8 usable by make. On Windows it mixes \ and /,
+# even in the target name, so make does not match the rule and header changes
+# do not trigger a rebuild. fixdeps.sed replaces \ with /, keeping the line
+# continuations. It takes the place of fixDeps from MPLAB X, which is not part
+# of XC8. The expression is in a file to avoid shell quoting issues on Windows.
+	@sed -i -f fixdeps.sed $(patsubst %.p1,%.d,$@)
 
 clean:
 	@rm -rf $(OBJECTDIR)
